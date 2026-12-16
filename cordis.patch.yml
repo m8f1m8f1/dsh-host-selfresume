@@ -1,0 +1,5 @@
+# Bundle patch layer for dsh-host-selfresume.
+# name 是包名：Loader 从 profile node_modules 解析（install_bundle 负责安装）。
+- insert:
+    - id: dsh-host-selfresume
+      name: dsh-host-selfresume

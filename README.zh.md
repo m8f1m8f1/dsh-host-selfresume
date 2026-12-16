@@ -1,0 +1,96 @@
+# dsh-host-selfresume
+
+宿主重启后的**还魂插件**——《九转还魂丹》宿主自杀式重启系统的会话续命组件。
+
+宿主（DeepSeek Harness）被杀重启后，本插件消费 `~/.dsh/state/continue-contract.json` 续命契约，把还魂提示词注入目标会话，让重启前在途的会话「还魂」继续工作。
+
+## 三件套架构
+
+| 件 | 位置 | 职责 |
+|---|---|---|
+| 丹（杀+拉+报） | 独立 Rust 二进制（jiuzhuan-pill-rust，不在本包内） | 从 launchd 出生（PPID=1，coalition 免疫）→ 杀宿主 → 验死 → 宽限 → 拉起新宿主 |
+| 出生 agent | 你自己注册的 LaunchAgent（如 `~/Library/LaunchAgents/com.yourname.jiuzhuan-pill.plist`） | launchd 常驻休眠，只等 kickstart |
+| **还魂插件（本包）** | Cordis host plugin | 消费契约 → 注入还魂消息 → 记账 |
+
+本插件**零依赖**，只用宿主核心服务（`agents` / `timer`）与 cordis 事件总线；不依赖 dsh-session-bridge 或任何第三方包。
+
+## 工作机制
+
+1. **契约**：`~/.dsh/state/continue-contract.json`（字段见下）由发起方在杀宿主前写入
+2. **双通道消费**：
+   - timer 通道：宿主启动后 5s × 4 次扫描
+   - 事件通道：监听 `agent/created`（GUI 自动恢复会话时即时命中，通常启动后 1s 内）
+3. **安全闸**：
+   - 只消费「本次宿主启动前」写入的契约（`createdAt < bootTime`）——运行时新写的契约顺延给下一次重启
+   - 超龄（`maxAgeSec`，默认 600s）或字段非法 → fail-closed，契约改名 `.failed`，零重试
+   - token 重放：生死簿 `selfresume-consumed-tokens.log` 命中即跳过（原件不动）
+4. **write-ahead**：先记生死簿，后注入；注入成功 → 契约改名 `.done`
+5. **全程落盘**：`~/.dsh/state/host-relaunch-journal.log`
+
+## 契约格式
+
+```json
+{
+  "sessionId": "目标会话 id（重启后须存活/可被自动恢复）",
+  "message": "还魂后注入的提示词",
+  "token": "唯一 token，格式 t<号>-<标>-<epoch毫秒>，账本拒重放",
+  "createdAt": "ISO 8601 UTC 带毫秒",
+  "maxAgeSec": 600,
+  "reason": "为什么重启"
+}
+```
+
+字段要求：
+
+- **必填**：`sessionId`、`message`、`token`、`createdAt`——缺失、类型错误或空白值，契约 fail-closed（改名 `.failed`）。标识符字段（`sessionId`、`token`）不得含换行，`token` 不得有首尾空白。
+- **可选**：`maxAgeSec`（默认 600）。非有限值（如 `Infinity`）、非正数、非数字类型（字符串/布尔/对象）一律回落默认 600 秒并在 journal 记录，绝不原样接受。
+- **可选**：`reason`——仅供人读，插件不读取。
+
+## 状态文件（`~/.dsh/state/`）
+
+| 文件 | 用途 |
+|---|---|
+| `continue-contract.json` | 契约原件（消费后 `.done` / `.failed`） |
+| `selfresume-consumed-tokens.log` | 生死簿（已消费 token） |
+| `host-relaunch-journal.log` | 插件消费链日志 |
+
+## 安装
+
+发布后有三条安装路径：
+
+**1. npm（推荐）**
+
+```sh
+dsh plugin --profile <你的profile名> add dsh-host-selfresume
+```
+
+安装的同时自动注册进 profile 的 bundle 列表。
+`desktop` 保留 profile：须使用 DeepSeek Harness 自带的 CLI 载体（homebrew 单独安装的 `dsh` 会拒绝 desktop profile）；先打开一次 Desktop 初始化 profile，再完全退出后执行命令。
+
+**2. GitHub 源码**
+
+```sh
+dsh plugin --profile <你的profile名> add github:m8f1m8f1/dsh-host-selfresume
+```
+
+（pnpm git 依赖语法，原样转发。）
+
+**3. Plugins UI / agent 工具**
+
+- Plugins UI：设置 → 插件 → 添加插件 → 选择本仓库的本地克隆目录
+- 或让 agent 执行 `plugin_manager` `install_bundle`（target 指向该目录）
+
+## 验证方式
+
+安装后在插件面板确认 `dsh-host-selfresume` 显示为已启用。
+本包经过多轮独立只读审计验证（隔离 HOME 的行为实测、打包/安装/加载测试、凭据与隐私扫描）。
+
+## 兼容性
+
+- `engines.dsh`: `>=0.1.7-0`（纯下限，向后兼容）
+- `engines.node`: `>=20`
+- 零运行时依赖
+
+## License
+
+MIT

@@ -1,0 +1,99 @@
+# dsh-host-selfresume
+
+Post-restart **resume plugin** for DeepSeek Harness — the session-continuation component of a self-relaunch (kill-and-revive) system.
+
+After the host is killed and relaunched, this plugin consumes the continue-contract at `~/.dsh/state/continue-contract.json` and injects the resume prompt into the target session, so an in-flight session survives the restart.
+
+## Architecture
+
+| Component | Location | Role |
+|---|---|---|
+| Pill (kill + relaunch) | separate Rust binary `jiuzhuan-pill-rust` (not in this package) | spawns from launchd (PPID=1, coalition-immune) → kills host → verifies death → grace period → relaunches host |
+| Birth agent | a LaunchAgent you register yourself (e.g. `~/Library/LaunchAgents/com.yourname.jiuzhuan-pill.plist`) | dormant launchd agent, waits for kickstart |
+| **Resume plugin (this package)** | Cordis host plugin | consumes contract → injects resume message → writes ledger |
+
+The plugin has **zero dependencies**: it only uses host core services (`agents`, `timer`) and the cordis event bus. It does not depend on dsh-session-bridge or any third-party package.
+
+## How it works
+
+1. **Contract**: `~/.dsh/state/continue-contract.json` (fields below), written before the host is killed
+2. **Dual channels**:
+   - timer channel: scans every 5s, 4 times after boot
+   - event channel: listens for `agent/created` (hits instantly when the GUI auto-resumes a session, usually within 1s of boot)
+3. **Safety gates**:
+   - only consumes contracts written *before this host boot* (`createdAt < bootTime`) — a contract written at runtime is deferred to the next restart
+   - expired (`maxAgeSec`, default 600s) or malformed → fail-closed, contract renamed `.failed`, zero retries
+   - token replay: a hit in the ledger `selfresume-consumed-tokens.log` skips injection (original untouched)
+4. **Write-ahead**: ledger first, then injection; success → contract renamed `.done`
+5. **Full trail**: `~/.dsh/state/host-relaunch-journal.log`
+
+## Contract format
+
+```json
+{
+  "sessionId": "target session id (must survive / be auto-resumable after restart)",
+  "message": "prompt injected after revival",
+  "token": "unique token, format t<n>-<label>-<epoch-ms>; the ledger rejects replays",
+  "createdAt": "ISO 8601 UTC with milliseconds",
+  "maxAgeSec": 600,
+  "reason": "why the restart happened"
+}
+```
+
+Field requirements:
+
+- **Required**: `sessionId`, `message`, `token`, `createdAt` — missing, wrong-typed, or empty/whitespace-only values make the contract fail-closed (renamed `.failed`). Identifier fields (`sessionId`, `token`) must not contain newlines, and `token` must not have leading/trailing whitespace.
+- **Optional**: `maxAgeSec` (default 600). Non-finite (e.g. `Infinity`), non-positive, or non-numeric (string/boolean/object) values fall back to the default 600s with a journal note — they are never accepted as-is.
+- **Optional**: `reason` — informational only; the plugin does not read it.
+
+## State files (`~/.dsh/state/`)
+
+| File | Purpose |
+|---|---|
+| `continue-contract.json` | the contract (`.done` / `.failed` after consumption) |
+| `selfresume-consumed-tokens.log` | consumed-token ledger |
+| `host-relaunch-journal.log` | plugin consumption journal |
+
+## Install
+
+Three routes, after publication:
+
+**1. npm (recommended)**
+
+```sh
+dsh plugin --profile <your-profile> add dsh-host-selfresume
+```
+
+This installs the package and registers it in the profile's bundle list automatically.
+For the reserved `desktop` profile: use the CLI carrier shipped inside DeepSeek Harness
+(the separately installed homebrew `dsh` rejects the desktop profile); open Desktop once
+to initialize its profile, then fully quit it before running the command.
+
+**2. GitHub source**
+
+```sh
+dsh plugin --profile <your-profile> add github:m8f1m8f1/dsh-host-selfresume
+```
+
+(pnpm git-dependency syntax, forwarded verbatim.)
+
+**3. Plugins UI / agent tool**
+
+- Plugins UI: Settings → Plugins → Add plugin → pick a local clone of this repository
+- or ask the agent to run `plugin_manager` `install_bundle` with the directory as `target`
+
+## Verification
+
+After installing, confirm in the Plugins panel that `dsh-host-selfresume` shows as enabled.
+The package was validated through multiple rounds of independent read-only audits
+(behavioral tests with isolated HOME, pack/install/load tests, credential and privacy scans).
+
+## Compatibility
+
+- `engines.dsh`: `>=0.1.7-0` (lower bound only, backward compatible)
+- `engines.node`: `>=20`
+- zero runtime dependencies
+
+## License
+
+MIT
