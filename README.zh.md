@@ -104,6 +104,13 @@ npx -p @deepseek-ai/dsh dsh plugin --profile web add github:m8f1m8f1/dsh-host-se
 
 本地开发克隆：同一对话框选择克隆目录；或让 agent 执行 `plugin_manager` `install_bundle`（target 为 `dsh-host-selfresume`）。
 
+**该选哪个安装源？（更新体验）**
+
+- **npm 源**——原生完整更新体验：插件页会查注册表（刷新按钮／Versions 节）、列出可用版本、原位更新且失败自动回滚旧版。
+- **GitHub 源**——源码自管（设计如此）：git 源副本的插件页刻意不提供更新检查、版本列表与更新按钮。更新方式＝重跑同一条安装命令（拉取仓库默认分支）。
+
+想要界面内更新就选 npm 源；偏好仓库直连源，则更新为手动设计。
+
 ## 验证方式
 
 安装后在插件面板确认 `dsh-host-selfresume` 显示为已启用。

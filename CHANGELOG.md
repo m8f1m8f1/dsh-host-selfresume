@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.7 (2026-12-17)
+
+### Added
+- README (en/zh): install-source note — npm source gets the native update experience (registry check, version list, in-place update with rollback); GitHub source is source-managed by design (no update UI; update = re-run the install command)
+
 ## 1.0.6 (2026-12-17)
 
 ### Changed

@@ -106,6 +106,13 @@ Then click Install → enable. Real-user verified on 2026-12-17 (installed + ena
 
 For a local development clone: pick the cloned directory in the same dialog, or ask your agent to run `plugin_manager` `install_bundle` with `dsh-host-selfresume` as the target.
 
+**Which source should I pick? (update experience)**
+
+- **npm source** — full native update experience: the plugin page checks the registry (refresh button / Versions section), lists available versions, and updates in place with automatic rollback on failure.
+- **GitHub source** — source-managed by design: for git-installed copies the plugin page intentionally shows no update check, version list, or update button. Update by re-running the same install command (it fetches the repository default branch).
+
+If you want in-UI updates, install from npm; if you prefer the repo-direct source, updates are manual by design.
+
 ## Verification
 
 After installing, confirm in the Plugins panel that `dsh-host-selfresume` shows as enabled.
