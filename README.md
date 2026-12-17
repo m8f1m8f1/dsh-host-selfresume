@@ -85,11 +85,16 @@ npx -p @deepseek-ai/dsh dsh plugin --profile web add github:m8f1m8f1/dsh-host-se
 
 (pnpm git-dependency syntax, forwarded verbatim.)
 
-**Via agent / Plugins UI**
+**Via the native Add-plugin dialog (no commands)**
 
-- Ask your agent to run `plugin_manager` `install_bundle` with
-  `dsh-host-selfresume` as the target
-- Plugins UI: Settings → Plugins → Add plugin → pick a local clone of this repository
+Plugins → Add plugin → paste one of these into the dialog:
+
+- `github:m8f1m8f1/dsh-host-selfresume` (GitHub source)
+- `dsh-host-selfresume` (npm source; the install-source dropdown also offers the mainland-China mirror)
+
+Then click Install → enable. Real-user verified on 2026-12-17 (installed + enabled 1.0.3 through this dialog).
+
+For a local development clone: pick the cloned directory in the same dialog, or ask your agent to run `plugin_manager` `install_bundle` with `dsh-host-selfresume` as the target.
 
 ## Verification
 

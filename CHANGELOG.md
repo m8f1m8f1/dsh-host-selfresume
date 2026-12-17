@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4 (2026-12-17)
+
+### Changed
+- Install: added the native Add-plugin dialog route with copy-paste-ready addresses (`github:m8f1m8f1/dsh-host-selfresume` / `dsh-host-selfresume`, mirror dropdown noted); real-user verified install+enable
+
 ## 1.0.3 (2026-12-17)
 
 ### Changed

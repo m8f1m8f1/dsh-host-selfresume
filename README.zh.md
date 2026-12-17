@@ -83,10 +83,16 @@ npx -p @deepseek-ai/dsh dsh plugin --profile web add github:m8f1m8f1/dsh-host-se
 
 （pnpm git 依赖语法，原样转发。）
 
-**agent / Plugins UI**
+**原生「添加插件」对话框（零命令行）**
 
-- 让 agent 执行 `plugin_manager` `install_bundle`，target 为 `dsh-host-selfresume`
-- Plugins UI：设置 → 插件 → 添加插件 → 选择本仓库的本地克隆目录
+插件 → 添加插件 → 对话框中粘贴以下任一地址：
+
+- `github:m8f1m8f1/dsh-host-selfresume`（GitHub 源）
+- `dsh-host-selfresume`（npm 源；安装源下拉框另有中国大陆镜像）
+
+然后点「安装」→ 启用。真实用户已验证（2026-12-17：经此对话框安装并启用 1.0.3）。
+
+本地开发克隆：同一对话框选择克隆目录；或让 agent 执行 `plugin_manager` `install_bundle`（target 为 `dsh-host-selfresume`）。
 
 ## 验证方式
 
