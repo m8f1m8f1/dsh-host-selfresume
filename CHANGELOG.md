@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5 (2026-12-17)
+
+### Added
+- Brand: repository logo (`assets/brand/logo.svg` + `logo.png`) — reusable across future open-source projects
+- README (en/zh): header logo + status badge row (release / npm / build / DSH / node / license / downloads)
+- CI: minimal smoke workflow (syntax / pack / import) powering the build badge
+
 ## 1.0.4 (2026-12-17)
 
 ### Changed

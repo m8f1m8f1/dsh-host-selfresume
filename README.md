@@ -1,5 +1,15 @@
 # dsh-host-selfresume
 
+<img src="https://raw.githubusercontent.com/m8f1m8f1/dsh-host-selfresume/main/assets/brand/logo.svg" alt="dsh-host-selfresume" width="88" />
+
+[![release](https://img.shields.io/github/v/release/m8f1m8f1/dsh-host-selfresume)](https://github.com/m8f1m8f1/dsh-host-selfresume/releases)
+[![npm](https://img.shields.io/npm/v/dsh-host-selfresume)](https://www.npmjs.com/package/dsh-host-selfresume)
+[![build](https://img.shields.io/github/actions/workflow/status/m8f1m8f1/dsh-host-selfresume/ci.yml?branch=main)](https://github.com/m8f1m8f1/dsh-host-selfresume/actions)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.1.7--0-blue)](#compatibility)
+[![node](https://img.shields.io/badge/node-%E2%89%A520-brightgreen)](#compatibility)
+[![license](https://img.shields.io/npm/l/dsh-host-selfresume)](LICENSE)
+[![downloads](https://img.shields.io/npm/dw/dsh-host-selfresume)](https://www.npmjs.com/package/dsh-host-selfresume)
+
 Post-restart **resume plugin** for DeepSeek Harness — the session-continuation component of a self-relaunch (kill-and-revive) system.
 
 After the host is killed and relaunched, this plugin consumes the continue-contract at `~/.dsh/state/continue-contract.json` and injects the resume prompt into the target session, so an in-flight session survives the restart.
