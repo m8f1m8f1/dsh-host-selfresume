@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.1 (2026-12-17)
+
+### Changed
+
+- README（英/中）安装节重写：插件市场一键安装置顶（零命令）；CLI 命令改为可直接复制粘贴的具体示例（`npx -p @deepseek-ai/dsh dsh plugin --profile web add …`），取消裸 `<your-profile>` 占位符，附 profile 名查法 / README (en/zh) install sections rewritten: plugin-market one-click route first (zero commands); CLI commands are now concrete copy-paste examples, bare `<your-profile>` placeholders removed, with profile-name discovery note
+- 提交社区插件目录 awesome-dsh-plugin，进入 dsh-market 一键安装体系 / Submitted to the community catalog awesome-dsh-plugin for one-click market installation
+
+无代码改动——lib/index.js 与 1.0.0 逐字节一致 / No code changes — lib/index.js byte-identical to 1.0.0.
+
 ## 1.0.0 (2026-12-17)
 
 - 首个开源版本 / First open-source release

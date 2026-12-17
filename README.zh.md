@@ -56,29 +56,37 @@
 
 ## 安装
 
-发布后有三条安装路径：
+**插件市场一键安装（推荐）**
 
-**1. npm（推荐）**
+在 DeepSeek Harness 中打开插件市场（dsh-market），搜索
+`dsh-host-selfresume`，点一下安装——不用敲命令，不用改配置。
 
-```sh
-dsh plugin --profile <你的profile名> add dsh-host-selfresume
+**命令行（npm）**
+
+```bash
+npx -p @deepseek-ai/dsh dsh plugin --profile web add dsh-host-selfresume
 ```
 
-安装的同时自动注册进 profile 的 bundle 列表。
-`desktop` 保留 profile：须使用 DeepSeek Harness 自带的 CLI 载体（homebrew 单独安装的 `dsh` 会拒绝 desktop profile）；先打开一次 Desktop 初始化 profile，再完全退出后执行命令。
+标准 `web` profile 用户可直接复制粘贴。如果你用的是其他 profile，
+把 `web` 换成你自己的 profile 名（`ls ~/.dsh/profiles/` 可查）。
+命令会自动安装包并注册进 profile 的 bundle 列表。
 
-**2. GitHub 源码**
+`desktop` 保留 profile：须使用 DeepSeek Harness 自带的 CLI 载体
+（homebrew 单独安装的 `dsh` 会拒绝 desktop profile）；先打开一次
+Desktop 初始化 profile，再完全退出后执行命令。
 
-```sh
-dsh plugin --profile <你的profile名> add github:m8f1m8f1/dsh-host-selfresume
+**命令行（GitHub 源码）**
+
+```bash
+npx -p @deepseek-ai/dsh dsh plugin --profile web add github:m8f1m8f1/dsh-host-selfresume
 ```
 
 （pnpm git 依赖语法，原样转发。）
 
-**3. Plugins UI / agent 工具**
+**agent / Plugins UI**
 
+- 让 agent 执行 `plugin_manager` `install_bundle`，target 为 `dsh-host-selfresume`
 - Plugins UI：设置 → 插件 → 添加插件 → 选择本仓库的本地克隆目录
-- 或让 agent 执行 `plugin_manager` `install_bundle`（target 指向该目录）
 
 ## 验证方式
 

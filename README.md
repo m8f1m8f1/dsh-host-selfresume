@@ -56,31 +56,40 @@ Field requirements:
 
 ## Install
 
-Three routes, after publication:
+**One-click via the plugin market (recommended)**
 
-**1. npm (recommended)**
+In DeepSeek Harness, open the plugin market (dsh-market), search for
+`dsh-host-selfresume`, and click install — no commands, no configuration.
 
-```sh
-dsh plugin --profile <your-profile> add dsh-host-selfresume
+**Via CLI (npm)**
+
+```bash
+npx -p @deepseek-ai/dsh dsh plugin --profile web add dsh-host-selfresume
 ```
 
-This installs the package and registers it in the profile's bundle list automatically.
-For the reserved `desktop` profile: use the CLI carrier shipped inside DeepSeek Harness
-(the separately installed homebrew `dsh` rejects the desktop profile); open Desktop once
-to initialize its profile, then fully quit it before running the command.
+Copy-paste ready for the standard `web` profile. If you use a different
+profile, replace `web` with your own profile name (`ls ~/.dsh/profiles/`
+lists them). The command installs the package and registers it in the
+profile's bundle list automatically.
 
-**2. GitHub source**
+For the reserved `desktop` profile: use the CLI carrier shipped inside
+DeepSeek Harness (the separately installed homebrew `dsh` rejects the
+desktop profile); open Desktop once to initialize its profile, then fully
+quit it before running the command.
 
-```sh
-dsh plugin --profile <your-profile> add github:m8f1m8f1/dsh-host-selfresume
+**Via CLI (GitHub source)**
+
+```bash
+npx -p @deepseek-ai/dsh dsh plugin --profile web add github:m8f1m8f1/dsh-host-selfresume
 ```
 
 (pnpm git-dependency syntax, forwarded verbatim.)
 
-**3. Plugins UI / agent tool**
+**Via agent / Plugins UI**
 
+- Ask your agent to run `plugin_manager` `install_bundle` with
+  `dsh-host-selfresume` as the target
 - Plugins UI: Settings → Plugins → Add plugin → pick a local clone of this repository
-- or ask the agent to run `plugin_manager` `install_bundle` with the directory as `target`
 
 ## Verification
 
