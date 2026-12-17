@@ -66,10 +66,12 @@ Field requirements:
 
 ## Install
 
-**One-click via the plugin market (recommended)**
+**One-click via the plugin market (being indexed)**
 
-In DeepSeek Harness, open the plugin market (dsh-market), search for
-`dsh-host-selfresume`, and click install — no commands, no configuration.
+In DeepSeek Harness, open the plugin market (dsh-market) and search for
+`dsh-host-selfresume` — once the catalog listing merges (submission under
+review; typically within a day or two), install is one click, no commands.
+Until then, the CLI and dialog routes below work today.
 
 **Via CLI (npm)**
 

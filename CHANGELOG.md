@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.8 (2026-12-17)
+
+### Changed
+- README (en/zh): plugin-market route reworded to "being indexed" — the built-in market serves the awesome-dsh-plugin catalog whose listing PR is still under review; interim paths (CLI / dialog) stated as working today
+
 ## 1.0.7 (2026-12-17)
 
 ### Added
