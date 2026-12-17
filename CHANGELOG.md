@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.6 (2026-12-17)
+
+### Changed
+- README (en/zh): status badges are plain images without hrefs — removes the only external-link targets a UI flow could auto-open; also clears dead #compatibility anchors and the relative LICENSE link
+
 ## 1.0.5 (2026-12-17)
 
 ### Added

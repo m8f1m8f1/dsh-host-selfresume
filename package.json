@@ -1,6 +1,6 @@
 {
   "name": "dsh-host-selfresume",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "宿主重启后的还魂插件：消费 ~/.dsh/state/continue-contract.json 续命契约，把还魂提示词注入目标会话（timer 5s×4 扫描 + agent/created 事件双通道；token 生死簿防重放；坏契约 fail-closed）。零依赖，仅用宿主核心服务。",
   "type": "module",
   "main": "./lib/index.js",
