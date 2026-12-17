@@ -109,7 +109,7 @@ The package was validated through multiple rounds of independent read-only audit
 | Platform | DSH / Node | Verified scope |
 |---|---|---|
 | macOS (Apple Silicon) | DSH 0.3.0-rc.3 / Node 26 | **Full loop**: install → contract → kill-relaunch → resume injection (4 live soul-revival runs, tokens t180–t184) |
-| Linux (Mint 22.3, x86_64) | DSH 0.2.2-rc.5 / Node 24 | Remote install (npm & GitHub) → plugin load → contract parse/validate → session-retry & fail-closed paths → journal/file ops. Injection path is the same platform-independent host services (full-loop macOS-verified) |
+| Linux (Mint 22.3, x86_64) | DSH 0.2.2-rc.5 / Node 24 | **Full loop**: remote install (npm & GitHub) → load → contract → host restart → session resume → injection (INJECT_OK via agent/created 0.3s after boot, model replied to the injected prompt) |
 | Windows | — | Not tested yet — feedback welcome via [Issues](https://github.com/m8f1m8f1/dsh-host-selfresume/issues) |
 
 ### Troubleshooting

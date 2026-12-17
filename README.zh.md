@@ -105,7 +105,7 @@ npx -p @deepseek-ai/dsh dsh plugin --profile web add github:m8f1m8f1/dsh-host-se
 | 平台 | DSH / Node | 验证范围 |
 |---|---|---|
 | macOS（Apple Silicon） | DSH 0.3.0-rc.3 / Node 26 | **全流程闭环**：安装 → 契约 → 杀宿主重启 → 还魂注入（4 次实弹，token t180–t184） |
-| Linux（Mint 22.3，x86_64） | DSH 0.2.2-rc.5 / Node 24 | 远程安装（npm 与 GitHub 双源）→ 插件加载 → 契约解析/校验 → 会话重试与 fail-closed 路径 → journal/文件操作。注入路径为同一套跨平台宿主服务（全流程闭环已在 macOS 实证） |
+| Linux（Mint 22.3，x86_64） | DSH 0.2.2-rc.5 / Node 24 | **全流程闭环**：远程安装（npm 与 GitHub 双源）→ 加载 → 契约 → 宿主重启 → 会话恢复 → 注入（INJECT_OK via agent/created，启动后 0.3 秒，模型对注入提示词作出回应） |
 | Windows | — | 尚未测试——欢迎通过 [Issues](https://github.com/m8f1m8f1/dsh-host-selfresume/issues) 反馈 |
 
 ### 故障排查

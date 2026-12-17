@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 (2026-12-17)
+
+### Changed
+- Compatibility: Linux row upgraded to **full-loop verified** — session resume → injection (INJECT_OK via agent/created, model replied to injected prompt), tested on Mint 22.3 / DSH 0.2.2-rc.5 / Node 24 via SSH sandbox with local-model inference
+
 ## 1.0.2 (2026-12-17)
 
 ### Added
