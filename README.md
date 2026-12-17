@@ -102,6 +102,19 @@ The package was validated through multiple rounds of independent read-only audit
 - `engines.dsh`: `>=0.1.7-0` (lower bound only, backward compatible)
 - `engines.node`: `>=20`
 - zero runtime dependencies
+- pure JavaScript, zero platform-specific code — runs wherever DSH runs
+
+### Tested platforms
+
+| Platform | DSH / Node | Verified scope |
+|---|---|---|
+| macOS (Apple Silicon) | DSH 0.3.0-rc.3 / Node 26 | **Full loop**: install → contract → kill-relaunch → resume injection (4 live soul-revival runs, tokens t180–t184) |
+| Linux (Mint 22.3, x86_64) | DSH 0.2.2-rc.5 / Node 24 | Remote install (npm & GitHub) → plugin load → contract parse/validate → session-retry & fail-closed paths → journal/file ops. Injection path is the same platform-independent host services (full-loop macOS-verified) |
+| Windows | — | Not tested yet — feedback welcome via [Issues](https://github.com/m8f1m8f1/dsh-host-selfresume/issues) |
+
+### Troubleshooting
+
+- **New release not installable right after publish?** pnpm 11+ supply-chain protection (`minimumReleaseAge`, default 1440 min) may silently fall back to an older version or block resolution. Fix: add `- dsh-host-selfresume` under `minimumReleaseAgeExclude` in your profile's `pnpm-workspace.yaml` (package-level exclusion covers all versions). Observed unaffected on pnpm 12.x.
 
 ## License
 

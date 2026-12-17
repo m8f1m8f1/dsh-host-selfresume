@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 (2026-12-17)
+
+### Added
+- Compatibility: tested-platforms matrix (macOS full-loop / Linux install+load+contract-verified / Windows untested)
+- Troubleshooting: pnpm minimumReleaseAge workaround for fresh releases
+
 ## 1.0.1 (2026-12-17)
 
 ### Changed
