@@ -1,0 +1,297 @@
+/**
+ * selftest.mjs — dsh-host-selfresume 状态机自测（零依赖，CI 跑 node selftest.mjs）。
+ *
+ * 测试基座（AGENTS.md 规则 3：合同测试从宿主真实结构生成）：
+ *   - 状态目录：DSH_SELFRESUME_STATE_DIR 环境变量注入临时目录（每用例 mkdtemp 隔离）；
+ *   - 时钟：Date.now 打桩（bootTime/超龄/硬上限全部确定性）；Date.parse 不动；
+ *   - 宿主服务：fake ctx 按宿主真实 API 形态实现——ctx.agents.get(id)/ctx.agents.list()
+ *     （宿主用法铁证：@deepseek-ai/dsh-tool-agent-team/lib/index.js:156,162）、
+ *     ctx.on(event, fn)（agent/created payload={agent}，铁证同文件:158）、
+ *     ctx.setInterval(fn, ms) 返回 dispose（cordis effect 语义）、ctx.effect(dispose)；
+ *   - 模块每用例缓存击穿重导入（?case= 查询串），STATE_DIR 常量各自独立。
+ */
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { pathToFileURL, fileURLToPath } from 'node:url'
+
+const PLUGIN = path.join(path.dirname(fileURLToPath(import.meta.url)), 'lib', 'index.js')
+const BOOT = 1_700_000_000_000 // 固定 boot 时刻（假时钟原点）
+
+/** 每用例独立环境：临时状态目录 + 假时钟 + fake ctx；跑完即 cleanup。 */
+async function runCase(name, fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'srfix-'))
+  process.env.DSH_SELFRESUME_STATE_DIR = dir
+  const mod = await import(pathToFileURL(PLUGIN).href + '?case=' + encodeURIComponent(name))
+  const realNow = Date.now
+  let fake = BOOT
+  const clock = { get: () => fake, set: (v) => { fake = v } }
+  Date.now = () => fake
+  const ctx = makeCtx()
+  try {
+    await fn({ mod, dir, clock, ctx })
+    console.log('PASS ' + name)
+  } finally {
+    Date.now = realNow
+    delete process.env.DSH_SELFRESUME_STATE_DIR
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+/** fake ctx：宿主 API 形态（agents.get/list、on、setInterval→dispose、effect）。 */
+function makeCtx(agents = {}) {
+  const handlers = {}
+  const intervals = []
+  const getCalls = []
+  return {
+    agents: {
+      get: (id) => { getCalls.push(id); return agents[id] },
+      list: () => Object.values(agents),
+    },
+    on: (ev, fn) => { (handlers[ev] ??= []).push(fn) },
+    setInterval: (fn) => { intervals.push(fn); return () => { intervals.length = 0 } },
+    effect: () => {},
+    _agents: agents,
+    _getCalls: getCalls,
+    _emit: (ev, payload) => { for (const fn of handlers[ev] ?? []) fn(payload) },
+    _tick: () => { for (const fn of [...intervals]) fn() },
+  }
+}
+
+/** 写契约文件（createdAt 默认 boot 前 60s）。 */
+function writeContract(dir, over = {}) {
+  const c = {
+    sessionId: 'session-abc123',
+    message: '还魂后继续任务',
+    token: 'tok-' + Math.random().toString(36).slice(2),
+    createdAt: new Date(BOOT - 60_000).toISOString(),
+    ...over,
+  }
+  fs.writeFileSync(path.join(dir, 'continue-contract.json'), JSON.stringify(c, null, 2))
+  return c
+}
+
+/** journal 文本。 */
+function journalText(dir) {
+  try { return fs.readFileSync(path.join(dir, 'host-relaunch-journal.log'), 'utf8') } catch { return '' }
+}
+
+/** 契约文件当前名（存在的都列出来）。 */
+function contractFile(dir) {
+  return fs.readdirSync(dir).filter((f) => f.startsWith('continue-contract.json')).sort()
+}
+
+/** 活 agent 假身（followup 记录调用）。 */
+function makeAgent(id) {
+  const calls = []
+  return { id, followup: (msg) => { calls.push(msg) }, _calls: calls }
+}
+
+// ---------- 用例 ----------
+
+await runCase('01-export-shape', async ({ mod }) => {
+  assert.equal(mod.name, 'dsh-host-selfresume')
+  assert.deepEqual(mod.inject, ['agents', 'timer'])
+  assert.equal(typeof mod.apply, 'function')
+})
+
+await runCase('02-happy-timer', async ({ mod, dir, ctx }) => {
+  const agent = makeAgent('session-abc123')
+  ctx._agents['session-abc123'] = agent
+  const c = writeContract(dir)
+  mod.apply(ctx)
+  ctx._tick()
+  assert.equal(agent._calls.length, 1, 'followup 恰好一次')
+  assert.equal(agent._calls[0].content[0].text, c.message)
+  assert.ok(journalText(dir).includes('INJECT_OK'), 'journal INJECT_OK')
+  assert.deepEqual(contractFile(dir), ['continue-contract.json.done'], '契约 → .done')
+  assert.ok(fs.readFileSync(path.join(dir, 'selfresume-consumed-tokens.log'), 'utf8').includes(c.token), 'write-ahead 记账')
+})
+
+await runCase('03-happy-event-channel', async ({ mod, dir, ctx }) => {
+  const agent = makeAgent('session-abc123')
+  ctx._agents['session-abc123'] = agent
+  writeContract(dir)
+  mod.apply(ctx)
+  ctx._emit('agent/created', { agent })
+  assert.equal(agent._calls.length, 1)
+  const j = journalText(dir)
+  assert.ok(j.includes('INJECT_OK') && j.includes('via=agent/created'))
+})
+
+// D4 核心回归：契约写裸 id，注册表键带 session- 前缀（2026-12-29 实弹事故形态）
+await runCase('04-bare-id-fallback', async ({ mod, dir, ctx }) => {
+  const agent = makeAgent('session-abc123')
+  ctx._agents['session-abc123'] = agent
+  writeContract(dir, { sessionId: 'abc123' })
+  mod.apply(ctx)
+  ctx._tick()
+  assert.equal(agent._calls.length, 1, '裸 id 经 session- 前缀归一命中')
+  assert.ok(journalText(dir).includes('INJECT_OK'))
+  assert.deepEqual(ctx._getCalls.slice(0, 2), ['abc123', 'session-abc123'], '解析顺序：原样→加前缀')
+})
+
+// 反向归一：契约带前缀、注册表裸键
+await runCase('05-prefixed-id-stripped-fallback', async ({ mod, dir, ctx }) => {
+  const agent = makeAgent('abc123')
+  ctx._agents['abc123'] = agent
+  writeContract(dir, { sessionId: 'session-abc123' })
+  mod.apply(ctx)
+  ctx._tick()
+  assert.equal(agent._calls.length, 1, '带前缀 id 去前缀后命中')
+  assert.ok(journalText(dir).includes('INJECT_OK'))
+})
+
+// 精确命中优先：两种形态都在注册表时，原样键先中
+await runCase('06-exact-match-first', async ({ mod, dir, ctx }) => {
+  const exact = makeAgent('abc123')
+  const prefixed = makeAgent('session-abc123')
+  ctx._agents['abc123'] = exact
+  ctx._agents['session-abc123'] = prefixed
+  writeContract(dir, { sessionId: 'abc123' })
+  mod.apply(ctx)
+  ctx._tick()
+  assert.equal(exact._calls.length, 1)
+  assert.equal(prefixed._calls.length, 0)
+})
+
+await runCase('07-token-replay-skip', async ({ mod, dir, ctx }) => {
+  const agent = makeAgent('session-abc123')
+  ctx._agents['session-abc123'] = agent
+  const c = writeContract(dir)
+  fs.writeFileSync(path.join(dir, 'selfresume-consumed-tokens.log'), c.token + '\n')
+  mod.apply(ctx)
+  ctx._tick()
+  assert.equal(agent._calls.length, 0, '重放不注入')
+  assert.ok(journalText(dir).includes('token replay'), 'journal 记重放')
+  assert.deepEqual(contractFile(dir), ['continue-contract.json'], '原件不动')
+})
+
+await runCase('08-invalid-json-failed', async ({ mod, dir, ctx }) => {
+  fs.writeFileSync(path.join(dir, 'continue-contract.json'), '{ not json')
+  mod.apply(ctx)
+  ctx._tick()
+  assert.deepEqual(contractFile(dir), ['continue-contract.json.failed'])
+})
+
+await runCase('09-missing-fields-failed', async ({ mod, dir, ctx }) => {
+  fs.writeFileSync(path.join(dir, 'continue-contract.json'), JSON.stringify({ sessionId: 'x' }))
+  mod.apply(ctx)
+  ctx._tick()
+  assert.deepEqual(contractFile(dir), ['continue-contract.json.failed'])
+})
+
+await runCase('10-unparseable-createdAt-failed', async ({ mod, dir, ctx }) => {
+  writeContract(dir, { createdAt: 'not-a-date' })
+  mod.apply(ctx)
+  ctx._tick()
+  assert.deepEqual(contractFile(dir), ['continue-contract.json.failed'])
+})
+
+await runCase('11-post-boot-defer', async ({ mod, dir, ctx }) => {
+  const agent = makeAgent('session-abc123')
+  ctx._agents['session-abc123'] = agent
+  writeContract(dir, { createdAt: new Date(BOOT + 1000).toISOString() })
+  mod.apply(ctx)
+  ctx._tick()
+  assert.equal(agent._calls.length, 0, 'boot 后契约不当场消费')
+  assert.ok(journalText(dir).includes('defer to next restart'))
+  assert.deepEqual(contractFile(dir), ['continue-contract.json'], '原件保留')
+})
+
+// D1/D5 核心：超龄 → ORPHAN 告警 + .expired-<日期>（1.0.9 语义：过期≠坏）
+await runCase('12-expired-orphan-marking', async ({ mod, dir, clock }) => {
+  writeContract(dir, { createdAt: new Date(BOOT - 700_000).toISOString(), maxAgeSec: 600 })
+  const ctx = makeCtx()
+  mod.apply(ctx)
+  ctx._tick()
+  const files = contractFile(dir)
+  assert.ok(files[0].startsWith('continue-contract.json.expired-'), '超龄标 .expired-<日期>，实得 ' + files[0])
+  assert.match(files[0], /\.expired-\d{8}$/)
+  assert.ok(journalText(dir).includes('ORPHANED contract'), 'ORPHAN 告警落 journal')
+})
+
+// D1 核心：会话恢复慢于旧 20s 窗口——第 5、6 次扫描仍在工作（旧版第 4 次后死心）
+await runCase('13-drift-sentinel-window-beyond-4-scans', async ({ mod, dir, ctx, clock }) => {
+  writeContract(dir)
+  mod.apply(ctx)
+  for (let i = 0; i < 6; i++) { clock.set(BOOT + (i + 1) * 5000); ctx._tick() }
+  const notLive = journalText(dir).split('not live yet').length - 1
+  assert.ok(notLive >= 5, '窗口须覆盖 >4 次扫描（旧 4 次即停为缺陷），实得 ' + notLive)
+  assert.deepEqual(contractFile(dir), ['continue-contract.json'], '未终态契约保留')
+})
+
+// 未上线 → 后上线：timer 先记 not-live，事件通道后命中（混合路径）
+await runCase('14-not-live-then-event-hits', async ({ mod, dir, ctx }) => {
+  writeContract(dir)
+  mod.apply(ctx)
+  ctx._tick()
+  assert.ok(journalText(dir).includes('not live yet'))
+  assert.deepEqual(contractFile(dir), ['continue-contract.json'])
+  const agent = makeAgent('session-abc123')
+  ctx._agents['session-abc123'] = agent
+  ctx._emit('agent/created', { agent })
+  assert.equal(agent._calls.length, 1)
+  assert.ok(journalText(dir).includes('INJECT_OK'))
+})
+
+// D2/D3：硬上限窗口关闭 + 契约仍未消费 → ORPHAN 告警 + 原件保留（未超龄可人工改靶）+ 停扫
+await runCase('15-hard-cap-window-close', async ({ mod, dir, ctx, clock }) => {
+  writeContract(dir, { maxAgeSec: 99999 })
+  mod.apply(ctx)
+  clock.set(BOOT + 61 * 60 * 1000)
+  ctx._tick()
+  const j = journalText(dir)
+  assert.ok(j.includes('scan window closed'), '窗口关闭记账')
+  assert.ok(j.includes('ORPHANED contract'), '窗口关闭出孤儿告警')
+  assert.ok(j.includes('live candidates'), '告警附活会话候选')
+  assert.deepEqual(contractFile(dir), ['continue-contract.json'], '未超龄原件保留（可改靶）')
+  const ticksBefore = ctx._getCalls.length
+  ctx._tick()
+  assert.equal(ctx._getCalls.length, ticksBefore, '窗口关闭后停扫')
+})
+
+// 规则 1：钩子入口设防——ctx.agents 缺失/followup 抛错都不得冒泡
+await runCase('16-hook-defense-no-throw', async ({ mod, dir }) => {
+  writeContract(dir)
+  const bareCtx = { on: () => {}, setInterval: () => () => {}, effect: () => {} }
+  mod.apply(bareCtx)
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'srfix2-'))
+  process.env.DSH_SELFRESUME_STATE_DIR = dir2
+  const mod2 = await import(pathToFileURL(PLUGIN).href + '?case=followup-throw')
+  const ctx2 = makeCtx()
+  ctx2._agents['session-abc123'] = { id: 'session-abc123', followup: () => { throw new Error('boom') } }
+  writeContract(dir2, { sessionId: 'session-abc123' })
+  mod2.apply(ctx2)
+  ctx2._tick()
+  assert.ok(journalText(dir2).includes('inject failed'), '注入失败落 journal')
+  assert.deepEqual(contractFile(dir2), ['continue-contract.json.failed'], '注入失败 → .failed')
+  fs.rmSync(dir2, { recursive: true, force: true })
+  delete process.env.DSH_SELFRESUME_STATE_DIR
+})
+
+// write-ahead 铁律：记账失败（生死簿不可写）→ 中止注入，不产生 .done
+await runCase('17-ledger-failure-aborts', async ({ mod, dir, ctx }) => {
+  const agent = makeAgent('session-abc123')
+  ctx._agents['session-abc123'] = agent
+  writeContract(dir)
+  fs.mkdirSync(path.join(dir, 'selfresume-consumed-tokens.log'))
+  mod.apply(ctx)
+  ctx._tick()
+  assert.equal(agent._calls.length, 0, '记账失败不得注入')
+  assert.ok(journalText(dir).includes('ledger write failed'))
+  assert.deepEqual(contractFile(dir), ['continue-contract.json'], '原件保留')
+})
+
+// 消毒闸：契约可控值（含换行的 token）不得伪造 journal 行
+await runCase('18-log-injection-sanitized', async ({ mod, dir, ctx }) => {
+  writeContract(dir, { token: 'evil\nFAKE journal line' })
+  mod.apply(ctx)
+  ctx._tick()
+  const lines = journalText(dir).split('\n')
+  const fakeLines = lines.filter((l) => l.includes('FAKE journal line') && !l.includes('[selfresume]'))
+  assert.equal(fakeLines.length, 0, '伪造行必须被消毒或带 [selfresume] 前缀')
+})
+
+console.log('selftest done: 18 cases')

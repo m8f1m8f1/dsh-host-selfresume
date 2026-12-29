@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.9 (2026-12-29)
+
+### Fixed
+- 孤儿契约：timer 通道不再「4 次即停」（20s 窗口）。窗口改为覆盖契约 maxAge、boot+60min 硬上限兜底。2026-12-29 实弹重启中会话恢复慢于 20s，契约静默孤儿——本修复闭合该窗口。
+- 契约目标解析支持 session- 前缀归一（原样 → 加前缀 → 去前缀依次尝试）：裸 UUID sessionId（运维常见笔误）不再静默永不匹配宿主注册表键 session-<uuid>。
+- 超龄契约改标 .expired-<日期>（原 .failed），并出 ORPHAN journal 告警（附目标/age/活会话候选）——人工改靶从取证级降为秒级。
+
+### Added
+- selftest.mjs：18 用例状态机自测（fake ctx + 假时钟 + 隔离状态目录），CI 接入。
+- DSH_SELFRESUME_STATE_DIR 环境变量：测试隔离用（默认行为不变）。
+
 ## 1.0.8 (2026-12-17)
 
 ### Changed

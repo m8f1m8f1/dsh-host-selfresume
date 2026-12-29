@@ -28,11 +28,11 @@ The plugin has **zero dependencies**: it only uses host core services (`agents`,
 
 1. **Contract**: `~/.dsh/state/continue-contract.json` (fields below), written before the host is killed
 2. **Dual channels**:
-   - timer channel: scans every 5s, 4 times after boot
+   - timer channel: scans every 5s; the window covers the contract maxAge with a boot+60min hard cap (1.0.9 replaced the old fixed 4-scan budget, which orphaned contracts when session restore lagged or the session was re-keyed on resume)
    - event channel: listens for `agent/created` (hits instantly when the GUI auto-resumes a session, usually within 1s of boot)
 3. **Safety gates**:
    - only consumes contracts written *before this host boot* (`createdAt < bootTime`) — a contract written at runtime is deferred to the next restart
-   - expired (`maxAgeSec`, default 600s) or malformed → fail-closed, contract renamed `.failed`, zero retries
+   - expired (`maxAgeSec`, default 600s) → `ORPHANED` journal warning (target, age, live-session candidates) + contract renamed `.expired-<date>`; malformed → fail-closed, renamed `.failed`, zero retries
    - token replay: a hit in the ledger `selfresume-consumed-tokens.log` skips injection (original untouched)
 4. **Write-ahead**: ledger first, then injection; success → contract renamed `.done`
 5. **Full trail**: `~/.dsh/state/host-relaunch-journal.log`
@@ -41,7 +41,7 @@ The plugin has **zero dependencies**: it only uses host core services (`agents`,
 
 ```json
 {
-  "sessionId": "target session id (must survive / be auto-resumable after restart)",
+  "sessionId": "target session id — full form session-<uuid>; bare UUID also accepted (1.0.9+)",
   "message": "prompt injected after revival",
   "token": "unique token, format t<n>-<label>-<epoch-ms>; the ledger rejects replays",
   "createdAt": "ISO 8601 UTC with milliseconds",
@@ -53,6 +53,7 @@ The plugin has **zero dependencies**: it only uses host core services (`agents`,
 Field requirements:
 
 - **Required**: `sessionId`, `message`, `token`, `createdAt` — missing, wrong-typed, or empty/whitespace-only values make the contract fail-closed (renamed `.failed`). Identifier fields (`sessionId`, `token`) must not contain newlines, and `token` must not have leading/trailing whitespace.
+- **sessionId form**: the host agent registry key is the full form `session-<uuid>`; a bare UUID is also accepted — since 1.0.9 resolution tries exact → `session-` prefixed → stripped forms in order (a bare-id contract silently never matched before that, see the 2026-12-29 live-incident lesson).
 - **Optional**: `maxAgeSec` (default 600). Non-finite (e.g. `Infinity`), non-positive, or non-numeric (string/boolean/object) values fall back to the default 600s with a journal note — they are never accepted as-is.
 - **Optional**: `reason` — informational only; the plugin does not read it.
 
@@ -60,7 +61,7 @@ Field requirements:
 
 | File | Purpose |
 |---|---|
-| `continue-contract.json` | the contract (`.done` / `.failed` after consumption) |
+| `continue-contract.json` | the contract (`.done` after injection, `.failed` when malformed, `.expired-<date>` when aged out unconsumed) |
 | `selfresume-consumed-tokens.log` | consumed-token ledger |
 | `host-relaunch-journal.log` | plugin consumption journal |
 

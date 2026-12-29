@@ -28,11 +28,11 @@
 
 1. **契约**：`~/.dsh/state/continue-contract.json`（字段见下）由发起方在杀宿主前写入
 2. **双通道消费**：
-   - timer 通道：宿主启动后 5s × 4 次扫描
+   - timer 通道：每 5s 扫描一次，窗口覆盖契约 maxAge、boot+60min 硬上限（1.0.9 起替代旧「4 次即停」固定预算——旧版在会话恢复慢于 20s 或恢复后重键时产生孤儿契约）
    - 事件通道：监听 `agent/created`（GUI 自动恢复会话时即时命中，通常启动后 1s 内）
 3. **安全闸**：
    - 只消费「本次宿主启动前」写入的契约（`createdAt < bootTime`）——运行时新写的契约顺延给下一次重启
-   - 超龄（`maxAgeSec`，默认 600s）或字段非法 → fail-closed，契约改名 `.failed`，零重试
+   - 超龄（`maxAgeSec`，默认 600s）→ journal 出 ORPHAN 告警（含目标/age/活会话候选）+ 契约改名 `.expired-<日期>`；字段非法 → fail-closed，改名 `.failed`，零重试
    - token 重放：生死簿 `selfresume-consumed-tokens.log` 命中即跳过（原件不动）
 4. **write-ahead**：先记生死簿，后注入；注入成功 → 契约改名 `.done`
 5. **全程落盘**：`~/.dsh/state/host-relaunch-journal.log`
@@ -41,7 +41,7 @@
 
 ```json
 {
-  "sessionId": "目标会话 id（重启后须存活/可被自动恢复）",
+  "sessionId": "目标会话 id——全形 session-<uuid>；裸 UUID 亦受理（1.0.9+）",
   "message": "还魂后注入的提示词",
   "token": "唯一 token，格式 t<号>-<标>-<epoch毫秒>，账本拒重放",
   "createdAt": "ISO 8601 UTC 带毫秒",
@@ -53,6 +53,7 @@
 字段要求：
 
 - **必填**：`sessionId`、`message`、`token`、`createdAt`——缺失、类型错误或空白值，契约 fail-closed（改名 `.failed`）。标识符字段（`sessionId`、`token`）不得含换行，`token` 不得有首尾空白。
+- **sessionId 形态**：宿主 agent 注册表键为全形 `session-<uuid>`；裸 UUID 亦受理——1.0.9 起按 原样 → 加 `session-` 前缀 → 去前缀 顺序解析（此前裸 id 契约会静默永不匹配，2026-12-29 实弹事故教训）。
 - **可选**：`maxAgeSec`（默认 600）。非有限值（如 `Infinity`）、非正数、非数字类型（字符串/布尔/对象）一律回落默认 600 秒并在 journal 记录，绝不原样接受。
 - **可选**：`reason`——仅供人读，插件不读取。
 
@@ -60,7 +61,7 @@
 
 | 文件 | 用途 |
 |---|---|
-| `continue-contract.json` | 契约原件（消费后 `.done` / `.failed`） |
+| `continue-contract.json` | 契约原件（注入后 `.done`；坏契约 `.failed`；超龄未消费 `.expired-<日期>`） |
 | `selfresume-consumed-tokens.log` | 生死簿（已消费 token） |
 | `host-relaunch-journal.log` | 插件消费链日志 |
 
