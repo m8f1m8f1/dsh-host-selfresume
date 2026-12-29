@@ -144,6 +144,23 @@ The package was validated through multiple rounds of independent read-only audit
 
 - **New release not installable right after publish?** pnpm 11+ supply-chain protection (`minimumReleaseAge`, default 1440 min) may silently fall back to an older version or block resolution. Fix: add `- dsh-host-selfresume` under `minimumReleaseAgeExclude` in your profile's `pnpm-workspace.yaml` (package-level exclusion covers all versions). Observed unaffected on pnpm 12.x.
 
+## Release & npm publishing
+
+Releases are automated: pushing a `v*` tag triggers the `release` workflow, which smoke-checks the tagged content and publishes it to npm (`--provenance`, with dist-tag routing — prereleases never land on `latest`).
+
+**Release flow (maintainers):**
+
+1. Bump the version in `package.json` + `dsh.plugin.json` + add a `CHANGELOG.md` entry (the three must agree).
+2. Land the change via PR (all code changes go through PRs).
+3. Tag and push: `git tag -a v<version> -m "..." && git push origin v<version>`.
+4. The workflow publishes; verify with `npm view dsh-host-selfresume version dist-tags.latest`.
+
+**One-time repo setup (owner):** the publish job needs an `NPM_TOKEN` secret — GitHub repo → Settings → Secrets and variables → Actions → New repository secret, value = an npm **granular token** with publish permission for this package (minimal scope; 2FA accounts: a token that can bypass 2FA, or handle OTP). Without it the job fails fast with a clear error.
+
+**Foolproof gates in the workflow:** the tag version must equal the `package.json` version (`v<version>` exact match, else fail); a missing `NPM_TOKEN` fails with instructions; prerelease suffixes route to their own dist-tag.
+
+**Future upgrade (recommended):** npm [trusted publishing](https://docs.npmjs.com/trusted-publishers/) (OIDC, GA since 2025-07) removes the long-lived token entirely — needs npm CLI ≥ 11.5.1 / Node ≥ 22.14 and a one-time configuration on the npmjs.com package settings side.
+
 ## License
 
 MIT
