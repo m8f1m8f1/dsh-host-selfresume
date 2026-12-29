@@ -246,6 +246,7 @@ await runCase('15-hard-cap-window-close', async ({ mod, dir, ctx, clock }) => {
   assert.ok(j.includes('scan window closed'), '窗口关闭记账')
   assert.ok(j.includes('ORPHANED contract'), '窗口关闭出孤儿告警')
   assert.ok(j.includes('live candidates'), '告警附活会话候选')
+  assert.ok(j.includes('下次宿主重启'), '改靶指引真实可用：明示下次宿主重启生效（LOW-2）')
   assert.deepEqual(contractFile(dir), ['continue-contract.json'], '未超龄原件保留（可改靶）')
   const ticksBefore = ctx._getCalls.length
   ctx._tick()
@@ -294,4 +295,27 @@ await runCase('18-log-injection-sanitized', async ({ mod, dir, ctx }) => {
   assert.equal(fakeLines.length, 0, '伪造行必须被消毒或带 [selfresume] 前缀')
 })
 
-console.log('selftest done: 18 cases')
+// INFO-1 补：含换行的 maxAgeSec 是契约可控值进 journal 的唯一放行路径（字段校验闸不拦 maxAgeSec）——消毒闸必须剥换行
+await runCase('19-maxage-sanitize-path', async ({ mod, dir, ctx }) => {
+  writeContract(dir, { maxAgeSec: 'evil\nFAKE journal line 19' })
+  mod.apply(ctx)
+  ctx._tick()
+  const j = journalText(dir)
+  assert.ok(j.includes('invalid maxAgeSec'), 'invalid maxAgeSec 告警落 journal')
+  const fakeLines = j.split('\n').filter((l) => l.includes('FAKE journal line 19') && !l.includes('[selfresume]'))
+  assert.equal(fakeLines.length, 0, '消毒闸剥换行，无伪造行')
+})
+
+// LOW-3 补：窗口关闭路径 defer 闸——boot 后写入的契约不在硬上限误报 ORPHAN（未来时间戳同覆盖）
+await runCase('20-hardcap-defer-gate', async ({ mod, dir, ctx, clock }) => {
+  writeContract(dir, { createdAt: new Date(BOOT + 1000).toISOString(), maxAgeSec: 99999 })
+  mod.apply(ctx)
+  clock.set(BOOT + 61 * 60 * 1000)
+  ctx._tick()
+  const j = journalText(dir)
+  assert.ok(j.includes('scan window closed'), '窗口关闭记账')
+  assert.ok(!j.includes('ORPHANED'), 'boot 后契约不误报 ORPHAN（defer 闸）')
+  assert.deepEqual(contractFile(dir), ['continue-contract.json'], '原件保留')
+})
+
+console.log('selftest done: 20 cases')
