@@ -482,4 +482,16 @@ await runCase('32-window-close-unparseable-journal', async ({ mod, dir, ctx, clo
   assert.deepEqual(contractFile(dir), ['continue-contract.json'], '原件保留（下次 boot 扫描路处置）')
 })
 
-console.log('selftest done: 32 cases')
+// 审计 INFO-1(a)（R6）哨兵：JSON 合法但 createdAt 不可解析的契约，关窗留痕不静默（与坏契约留痕对称）
+await runCase('33-window-close-nan-created-journal', async ({ mod, dir, ctx, clock }) => {
+  fs.writeFileSync(path.join(dir, 'continue-contract.json'), JSON.stringify({ sessionId: 'session-x', message: 'm', token: 't1-nan-1', createdAt: 'not-a-date', maxAgeSec: 60 }))
+  mod.apply(ctx)
+  clock.set(BOOT + 61 * 60 * 1000)
+  ctx._tick()
+  const j = journalText(dir)
+  assert.ok(j.includes('scan window closed'), '窗口关闭记账')
+  assert.ok(j.includes('createdAt unparseable at window-close'), 'NaN createdAt 留痕（INFO-1a 哨兵）')
+  assert.deepEqual(contractFile(dir), ['continue-contract.json'], '原件保留（下次 boot .failed 处置）')
+})
+
+console.log('selftest done: 33 cases')

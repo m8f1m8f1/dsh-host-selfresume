@@ -31,7 +31,7 @@ The plugin has **zero dependencies**: it only uses host core services (`agents`,
    - timer channel: scans every 5s; the window covers the contract maxAge (bounded by the boot+60min hard cap) — 1.0.9 replaced the old fixed 4-scan budget, which orphaned contracts when session restore lagged or the session was re-keyed on resume
    - event channel: listens for `agent/created` (hits instantly when the GUI auto-resumes a session, usually within 1s of boot)
 3. **Safety gates**:
-   - only consumes contracts written *before this host boot* (`createdAt < bootTime`) — a contract written at runtime is deferred to the next restart
+   - only consumes contracts written *at or before this host boot* (`createdAt <= bootTime`) — a contract written at runtime is deferred to the next restart
    - expired (`maxAgeSec`, default 600s) → `ORPHANED` journal warning (target, age, live-session candidates) + contract renamed `.expired-<date>` (retargeting: rename back to the original name AND refresh `createdAt` to current UTC, or raise `maxAgeSec` — age only grows); malformed → fail-closed, renamed `.failed`, zero retries
    - token replay: a hit in the ledger `selfresume-consumed-tokens.log` skips injection (original untouched)
 4. **Window close**: if the window ends (maxAge expiry or boot+60min hard cap) with the contract still unconsumed → `ORPHANED` journal warning with live-session candidates; a not-yet-expired contract is kept in place for manual retargeting, an expired one is renamed `.expired-<date>`
@@ -66,7 +66,7 @@ Field requirements:
 | `selfresume-consumed-tokens.log` | consumed-token ledger |
 | `host-relaunch-journal.log` | plugin consumption journal |
 
-> Deployment hygiene: do NOT set `DSH_SELFRESUME_STATE_DIR` in the host environment — it silently overrides the state directory (test-isolation hook, default off). |
+> Deployment hygiene: do NOT set `DSH_SELFRESUME_STATE_DIR` in the host environment — it silently overrides the state directory (test-isolation hook, default off).
 
 ## Install
 
