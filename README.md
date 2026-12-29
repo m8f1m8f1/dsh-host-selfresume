@@ -34,8 +34,9 @@ The plugin has **zero dependencies**: it only uses host core services (`agents`,
    - only consumes contracts written *before this host boot* (`createdAt < bootTime`) — a contract written at runtime is deferred to the next restart
    - expired (`maxAgeSec`, default 600s) → `ORPHANED` journal warning (target, age, live-session candidates) + contract renamed `.expired-<date>` (retargeting: rename back to the original name AND refresh `createdAt` to current UTC, or raise `maxAgeSec` — age only grows); malformed → fail-closed, renamed `.failed`, zero retries
    - token replay: a hit in the ledger `selfresume-consumed-tokens.log` skips injection (original untouched)
-4. **Write-ahead**: ledger first, then injection; success → contract renamed `.done`
-5. **Full trail**: `~/.dsh/state/host-relaunch-journal.log`
+4. **Window close**: if the window ends (maxAge expiry or boot+60min hard cap) with the contract still unconsumed → `ORPHANED` journal warning with live-session candidates; a not-yet-expired contract is kept in place for manual retargeting, an expired one is renamed `.expired-<date>`
+5. **Write-ahead**: ledger first, then injection; success → contract renamed `.done`
+6. **Full trail**: `~/.dsh/state/host-relaunch-journal.log`
 
 ## Contract format
 
@@ -53,7 +54,7 @@ The plugin has **zero dependencies**: it only uses host core services (`agents`,
 Field requirements:
 
 - **Required**: `sessionId`, `message`, `token`, `createdAt` — missing, wrong-typed, or empty/whitespace-only values make the contract fail-closed (renamed `.failed`). Identifier fields (`sessionId`, `token`) must not contain newlines, and `token` must not have leading/trailing whitespace.
-- **sessionId form**: the host agent registry key is the full form `session-<uuid>`; a bare UUID is also accepted — since 1.0.9 resolution tries exact → `session-` prefixed → stripped forms in order (a bare-id contract silently never matched before that, see the 2026-12-29 live-incident lesson).
+- **sessionId form**: the host agent registry key is the full form `session-<uuid>`; a bare UUID is also accepted — since 1.0.9 resolution tries exact → `session-` prefixed (bare id) → stripped (prefixed id) forms in order; the last two are mutually exclusive, so exactly one variant is ever tried (a bare-id contract silently never matched before that, see the 2026-12-29 live-incident lesson).
 - **Optional**: `maxAgeSec` (default 600). Non-finite (e.g. `Infinity`), non-positive, or non-numeric (string/boolean/object) values fall back to the default 600s with a journal note — they are never accepted as-is.
 - **Optional**: `reason` — informational only; the plugin does not read it.
 

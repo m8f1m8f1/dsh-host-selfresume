@@ -217,8 +217,8 @@ await runCase('13-drift-sentinel-window-beyond-4-scans', async ({ mod, dir, ctx,
   writeContract(dir)
   mod.apply(ctx)
   for (let i = 0; i < 6; i++) { clock.set(BOOT + (i + 1) * 5000); ctx._tick() }
-  const notLive = journalText(dir).split('not live yet').length - 1
-  assert.ok(notLive >= 5, '窗口须覆盖 >4 次扫描（旧 4 次即停为缺陷），实得 ' + notLive)
+  // 审计 INFO-2 后 not-live 日志已节流——哨兵不靠 journal 行数，直接数 resolveAgent 的 get 调用（每扫描 ≥1 次）
+  assert.ok(ctx._getCalls.length >= 6, '窗口须覆盖 >4 次扫描（旧 4 次即停为缺陷），get 调用 ' + ctx._getCalls.length)
   assert.deepEqual(contractFile(dir), ['continue-contract.json'], '未终态契约保留')
 })
 
@@ -285,14 +285,14 @@ await runCase('17-ledger-failure-aborts', async ({ mod, dir, ctx }) => {
   assert.deepEqual(contractFile(dir), ['continue-contract.json'], '原件保留')
 })
 
-// 消毒闸：契约可控值（含换行的 token）不得伪造 journal 行
-await runCase('18-log-injection-sanitized', async ({ mod, dir, ctx }) => {
+// 审计 INFO-1 重做：含换行 token 在字段闸即被拦（永不到达 journal）——钉字段闸行为本身；
+// 消毒闸的真哨兵是 case 19（invalid maxAgeSec 是契约可控值直达 journal 的唯一通道）
+await runCase('18-field-gate-rejects-newline-token', async ({ mod, dir, ctx }) => {
   writeContract(dir, { token: 'evil\nFAKE journal line' })
   mod.apply(ctx)
   ctx._tick()
-  const lines = journalText(dir).split('\n')
-  const fakeLines = lines.filter((l) => l.includes('FAKE journal line') && !l.includes('[selfresume]'))
-  assert.equal(fakeLines.length, 0, '伪造行必须被消毒或带 [selfresume] 前缀')
+  assert.deepEqual(contractFile(dir), ['continue-contract.json.failed'], '含换行 token → 字段闸 → .failed')
+  assert.ok(journalText(dir).includes('missing/invalid fields'), '字段闸落 journal')
 })
 
 // INFO-1 补：含换行的 maxAgeSec 是契约可控值进 journal 的唯一放行路径（字段校验闸不拦 maxAgeSec）——消毒闸必须剥换行
@@ -343,4 +343,75 @@ await runCase('22-post-window-close-events-inert', async ({ mod, dir, ctx, clock
   assert.equal(agent._calls.length, 0, 'finished 守卫：窗口关闭后不注入（本 boot 双通道已终止口径）')
 })
 
-console.log('selftest done: 22 cases')
+// 审计 LOW-3 哨兵：defer 闸先于超龄闸——boot 后契约即使 age 已超 maxAge 也顺延（m10 变异应红）
+await runCase('23-defer-before-expired-order', async ({ mod, dir, ctx, clock }) => {
+  writeContract(dir, { createdAt: new Date(BOOT + 1000).toISOString(), maxAgeSec: 30 })
+  mod.apply(ctx)
+  clock.set(BOOT + 60 * 1000)
+  ctx._tick()
+  const j = journalText(dir)
+  assert.ok(j.includes('defer to next restart'), 'defer 优先')
+  assert.ok(!j.includes('ORPHANED') && !j.includes('expired'), '不误报超龄（defer 闸在超龄闸之前）')
+  assert.deepEqual(contractFile(dir), ['continue-contract.json'], '原件保留（属下次重启）')
+})
+
+// 审计 LOW-4 哨兵：ORPHAN 候选清单 = 全形 id（LOW-1 全形输出钉死，照抄改靶必中）
+await runCase('24-orphan-candidates-full-ids', async ({ mod, dir, ctx, clock }) => {
+  writeContract(dir, { maxAgeSec: 60 })
+  // 真实全形 id（session-<36位uuid>=45 字符 > short() 的 16 字符截断阈——LOW-1 的变异必须被本用例抓住）
+  const fullA = 'session-aaa11111-1111-1111-1111-111111111111'
+  const fullB = 'session-bbb22222-2222-2222-2222-222222222222'
+  const bare = 'ccc33333-3333-3333-3333-333333333333'
+  ctx._agents[fullA] = makeAgent(fullA)
+  ctx._agents[fullB] = makeAgent(fullB)
+  ctx._agents[bare] = makeAgent(bare)
+  mod.apply(ctx)
+  clock.set(BOOT + 61 * 1000)
+  ctx._tick()
+  const j = journalText(dir)
+  assert.ok(j.includes('ORPHANED'), 'ORPHAN 告警')
+  assert.ok(j.includes(fullA) && j.includes(fullB) && j.includes(bare), '候选清单为全形 id（LOW-1：截断即红）')
+})
+
+// 审计 LOW-4 哨兵：候选 10 条上限 + 无 id 安全标签（m13 变异应红）
+await runCase('25-orphan-candidates-cap-and-unknown', async ({ mod, dir, ctx, clock }) => {
+  writeContract(dir, { maxAgeSec: 60 })
+  ctx._agents['no-id-agent'] = { followup: () => {} }
+  for (let i = 0; i < 12; i++) {
+    const id = 'session-cand' + String(i).padStart(2, '0')
+    ctx._agents[id] = makeAgent(id)
+  }
+  mod.apply(ctx)
+  clock.set(BOOT + 61 * 1000)
+  ctx._tick()
+  const j = journalText(dir)
+  assert.ok(j.includes('(unknown agent)'), '无 id agent 兜底安全标签（清单首位）')
+  assert.ok(j.includes('session-cand00') && j.includes('session-cand08'), '清单内候选至上限')
+  assert.ok(!j.includes('session-cand09') && !j.includes('session-cand11'), '超 10 条截断（m13 哨兵）')
+})
+
+// 审计 LOW-5 哨兵：window-close-expired 分支——硬上限时已超龄件对称处置（m14 变异应红）
+await runCase('26-window-close-expired-branch', async ({ mod, dir, ctx, clock }) => {
+  writeContract(dir, { maxAgeSec: 120 })
+  mod.apply(ctx)
+  ctx._tick()
+  assert.deepEqual(contractFile(dir), ['continue-contract.json'], '首 tick（未超龄）不终态')
+  clock.set(BOOT + 61 * 60 * 1000)
+  ctx._tick()
+  const j = journalText(dir)
+  assert.ok(j.includes('scan window closed'), '窗口关闭记账')
+  assert.ok(j.includes('window-close-expired'), '走 window-close-expired 分支')
+  const files = contractFile(dir)
+  assert.ok(files[0].startsWith('continue-contract.json.expired-'), '超龄件标 .expired（与 tryConsume 路径对称），实得 ' + files[0])
+})
+
+// 审计 INFO-4 哨兵：sessionId 首尾空白 → 字段闸 → .failed（与 token 严格度对称）
+await runCase('27-sessionid-whitespace-gate', async ({ mod, dir, ctx }) => {
+  writeContract(dir, { sessionId: 'abc ' })
+  mod.apply(ctx)
+  ctx._tick()
+  assert.deepEqual(contractFile(dir), ['continue-contract.json.failed'], 'sessionId 带尾空白 → .failed')
+  assert.ok(journalText(dir).includes('missing/invalid fields'))
+})
+
+console.log('selftest done: 27 cases')

@@ -34,8 +34,9 @@
    - 只消费「本次宿主启动前」写入的契约（`createdAt < bootTime`）——运行时新写的契约顺延给下一次重启
    - 超龄（`maxAgeSec`，默认 600s）→ journal 出 ORPHAN 告警（含目标/age/活会话候选）+ 契约改名 `.expired-<日期>`（改靶：改回原名并同步把 createdAt 刷新为当前 UTC，或调大 maxAgeSec——age 只增）；字段非法 → fail-closed，改名 `.failed`，零重试
    - token 重放：生死簿 `selfresume-consumed-tokens.log` 命中即跳过（原件不动）
-4. **write-ahead**：先记生死簿，后注入；注入成功 → 契约改名 `.done`
-5. **全程落盘**：`~/.dsh/state/host-relaunch-journal.log`
+4. **窗口关闭**：窗口结束（maxAge 到期或 boot+60min 硬上限）时契约仍未消费 → journal 出 ORPHAN 告警附活会话候选；未超龄件原件保留供人工改靶，超龄件改名 `.expired-<日期>`
+5. **write-ahead**：先记生死簿，后注入；注入成功 → 契约改名 `.done`
+6. **全程落盘**：`~/.dsh/state/host-relaunch-journal.log`
 
 ## 契约格式
 
@@ -53,7 +54,7 @@
 字段要求：
 
 - **必填**：`sessionId`、`message`、`token`、`createdAt`——缺失、类型错误或空白值，契约 fail-closed（改名 `.failed`）。标识符字段（`sessionId`、`token`）不得含换行，`token` 不得有首尾空白。
-- **sessionId 形态**：宿主 agent 注册表键为全形 `session-<uuid>`；裸 UUID 亦受理——1.0.9 起按 原样 → 加 `session-` 前缀 → 去前缀 顺序解析（此前裸 id 契约会静默永不匹配，2026-12-29 实弹事故教训）。
+- **sessionId 形态**：宿主 agent 注册表键为全形 `session-<uuid>`；裸 UUID 亦受理——1.0.9 起按 原样 → 加 `session-` 前缀（裸 id 时）→ 去前缀（带前缀时）顺序解析，后两者互斥、恒只试一个变体（此前裸 id 契约会静默永不匹配，2026-12-29 实弹事故教训）。
 - **可选**：`maxAgeSec`（默认 600）。非有限值（如 `Infinity`）、非正数、非数字类型（字符串/布尔/对象）一律回落默认 600 秒并在 journal 记录，绝不原样接受。
 - **可选**：`reason`——仅供人读，插件不读取。
 

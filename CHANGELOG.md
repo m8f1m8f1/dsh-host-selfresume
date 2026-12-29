@@ -4,12 +4,13 @@
 
 ### Fixed
 - 孤儿契约：timer 通道不再「4 次即停」（20s 窗口）。窗口改为覆盖契约 maxAge、boot+60min 硬上限兜底。2026-12-29 实弹重启中会话恢复慢于 20s，契约静默孤儿——本修复闭合该窗口。
-- 契约目标解析支持 session- 前缀归一（原样 → 加前缀 → 去前缀依次尝试）：裸 UUID sessionId（运维常见笔误）不再静默永不匹配宿主注册表键 session-<uuid>。
+- 契约目标解析支持 session- 前缀归一（原样 → 加前缀（裸 id 时）→ 去前缀（带前缀时），后两者互斥恒只试一个变体）：裸 UUID sessionId（运维常见笔误）不再静默永不匹配宿主注册表键 session-<uuid>。
 - 超龄契约改标 .expired-<日期>（原 .failed），并出 ORPHAN journal 告警（附目标/age/活会话候选）——人工改靶从取证级降为秒级。
 - 审计第一轮修复（LOW/INFO，2026-12-29）：package.json description 同步持续扫描口径；ORPHAN 告警改靶指引改为真实可用口径（本 boot 双通道已终止，改靶后于下次宿主重启/插件重载生效；超龄件需先改回原名）；窗口关闭 ORPHAN 路径补 defer 闸（boot 后契约不误报，未来时间戳同覆盖）；maxAgeSec 严格校验两路共用（strictMaxAge）；liveCandidateIds 缩进归位。
 
 ### Added
-- selftest.mjs：22 用例状态机自测（fake ctx + 假时钟 + 隔离状态目录），CI 接入。
+- selftest.mjs：27 用例状态机自测（fake ctx + 假时钟 + 隔离状态目录），CI 接入。
+- 审计第三轮修复（LOW/INFO，2026-12-29）：ORPHAN 候选清单改全形输出（原 short() 64 截断致改靶照抄不中，候选专用 128 上限消毒）；markContract 目标存在时追加序号（同日 .expired/.done 不互吃取证件）；not-live/记账失败日志节流（首次+每 12 次，持续窗口噪声收紧）；重放闸前移至超龄闸之前（超龄+已记账件走 replay-skip 不出假 ORPHAN）；sessionId 首尾空白闸（与 token 对称）；窗口关闭路径非法 maxAgeSec 落日志（与 tryConsume 对称）；用例 13 哨兵改数 get 调用、用例 18 改钉字段闸、新增 23-27（defer 序/候选全形/候选上限与无 id 兜底/关窗超龄分支/空白闸）。
 - 审计第二轮修复（LOW/INFO，2026-12-29）：ORPHAN 改靶指引补 createdAt 刷新充分条件（超龄件 age 只增，不刷新必再超龄）；defer 闸前移至 maxAge 校验之前 + defer 日志每 boot 一次（持续窗口不再放大顺延契约的 journal 噪声）；硬上限路径对称处置超龄件（扫描缺口漏过的不留滞留态）；liveCandidateIds 无 id 兜底改安全标签；README 硬上限措辞收紧。
 - DSH_SELFRESUME_STATE_DIR 环境变量：测试隔离用（默认行为不变）。
 
