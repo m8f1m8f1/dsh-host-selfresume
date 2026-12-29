@@ -10,10 +10,11 @@
 
 ### Added
 - selftest.mjs：35 用例状态机自测（fake ctx + 假时钟 + 隔离状态目录），CI 接入。
+- 审计第九轮处置（INFO×2，2026-12-29，PASS 轮零行为缺陷、0 LOW、审计员判可驳斥）：已知取舍条目表述精确化——「下次 boot 重新处置」口径（非一律 .failed）；显式覆盖关窗缝隙坏契约（空 token / 错型 sessionId）形态。纯文档修正，零代码改动，selftest 35/35 不变。
 - 审计第八轮处置（INFO×3，2026-12-29，PASS 轮零行为缺陷）：头注补「未超龄件保留原件、超龄件改名 .expired」限定；ORPHAN 措辞 never live → never consumed within validity window（告警时点活性未知）；关窗路非法 maxAgeSec 日志移至 defer 闸后（与扫描路对称，用例 35 钉死）。
 - 审计第七轮修复（LOW/INFO，2026-12-29）：新增用例 34（关窗路非法 maxAgeSec 落日志哨兵，M17 应红）；CHANGELOG 已知取舍表述修正（.expired 件下次 boot 不再处置，自愈仅限坏 JSON/NaN/未超龄子态）；代码头注精度（窗口覆盖以硬上限为界、createdAt <= 边界）；ORPHAN 告警指引补「候选可能裸形，双向归一均可照抄」。
 - 审计第六轮修复（LOW/INFO，2026-12-29）：README 部署卫生注删行尾游离「|」；关窗路 JSON 合法但 createdAt 不可解析的子态补 journal 留痕（与坏契约留痕对称，用例 33）；README 边界措辞修正（createdAt <= bootTime）；节流注释精度（按计数非按时刻）。
-- 已知取舍（审计 INFO-1(b)，R6；R7 INFO-1 修正表述）：关窗路对 sessionId 类型非法（如数字）且超龄的件会标 .expired 而非 .failed——纯外观（证据保留、无注入风险、.expired 本身即终态）；注意该件下次 boot 不再被处置（已改名 .expired-<日期>，扫描路看不到）——「下次 boot 以 .failed 自愈」仅适用坏 JSON / NaN createdAt 及未超龄子态；关窗路复用完整字段闸的收益低于在已充分测试路径引入新逻辑的风险，故记录不修。
+- 已知取舍（审计 INFO-1(b)，R6；R7 INFO-1 修正表述）：关窗路对 sessionId 类型非法（如数字）且超龄的件会标 .expired 而非 .failed——纯外观（证据保留、无注入风险、.expired 本身即终态）；注意该件下次 boot 不再被处置（已改名 .expired-<日期>，扫描路看不到）——下次 boot 的处置是「重新处置」而非一律 .failed：坏 JSON / NaN createdAt 件以 .failed 落账；未超龄件若目标会话已活则注入（.done）、始终未消费则走 ORPHAN/超龄路（审计 INFO-1，R9 修正）；关窗路复用完整字段闸的收益低于在已充分测试路径引入新逻辑的风险，故记录不修。同根因形态（审计 INFO-2，R9）：关窗缝隙（≤5s）内诞生的坏契约（如空 token、错型 sessionId）不走完整字段闸——未超龄时关窗路对其出 ORPHAN 告警（扫描期同类件会在首个 tick 即 .failed）、超龄时标 .expired 而非 .failed；无注入风险（ORPHAN 不注入，原件保留，下次 boot 扫描路重新处置）。
 - 审计第五轮修复（LOW/INFO，2026-12-29）：关窗缝隙坏契约不静默（catch 内 existsSync 判别后留一行 journal）；四处 .failed 路改 markContract 返回值门控（与 .done/.expired 对称）；新增用例 30（关窗生死簿）/31（重放闸先于超龄闸）/32（关窗坏契约留痕）；README 补终态序号化说明与 DSH_SELFRESUME_STATE_DIR 部署卫生注。
 - 审计第四轮修复（LOW/INFO，2026-12-29）：关窗路径补生死簿查询（已记账件再现不误报 ORPHAN）；超龄路 journal 改为 markContract 成功后记（与 .done 路返回值门对称，两路一致）；README en/zh 字段要求补 sessionId 首尾空白闸；用例 13 哨兵阈值提至 ≥10 次 get 调用（M1 4 扫描=8 必红）；新增用例 28（候选 id 含换行消毒）/29（markContract 序号化）。
 - 审计第三轮修复（LOW/INFO，2026-12-29）：ORPHAN 候选清单改全形输出（原 short() 64 截断致改靶照抄不中，候选专用 128 上限消毒）；markContract 目标存在时追加序号（同日 .expired/.done 不互吃取证件）；not-live/记账失败日志节流（首次+每 12 次，持续窗口噪声收紧）；重放闸前移至超龄闸之前（超龄+已记账件走 replay-skip 不出假 ORPHAN）；sessionId 首尾空白闸（与 token 对称）；窗口关闭路径非法 maxAgeSec 落日志（与 tryConsume 对称）；用例 13 哨兵改数 get 调用、用例 18 改钉字段闸、新增 23-27（defer 序/候选全形/候选上限与无 id 兜底/关窗超龄分支/空白闸）。
