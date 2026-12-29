@@ -139,6 +139,23 @@ npx -p @deepseek-ai/dsh dsh plugin --profile web add github:m8f1m8f1/dsh-host-se
 
 - **刚发布的新版本装不上？** pnpm 11+ 供应链保护（`minimumReleaseAge`，默认 1440 分钟）可能静默回退旧版或阻断解析。解法：在 profile 的 `pnpm-workspace.yaml` 的 `minimumReleaseAgeExclude` 下加 `- dsh-host-selfresume`（包名级排除覆盖所有版本）。pnpm 12.x 实测不受影响。
 
+## 发布与 npm 同步
+
+发布已自动化：推送 `v*` tag 触发 `release` workflow——先对 tag 内容做冒烟核验，再发布到 npm（`--provenance`，dist-tag 分流：预发布版绝不落 `latest`）。
+
+**发布流程（维护者）：**
+
+1. 升版本：`package.json` + `dsh.plugin.json` + `CHANGELOG.md` 条目（三处必须一致）。
+2. 变更走 PR（代码变更一律经 PR 落地）。
+3. 打 tag 并推送：`git tag -a v<version> -m "..." && git push origin v<version>`。
+4. workflow 自动发布；用 `npm view dsh-host-selfresume version dist-tags.latest` 亲验。
+
+**一次性仓库配置（仓库所有者）：** publish job 需要 `NPM_TOKEN` secret——GitHub 仓库 → Settings → Secrets and variables → Actions → New repository secret，值 = npm **granular token**（对本包有 publish 权限的最小授权令牌；开 2FA 的账号用可 Bypass-2FA 的令牌或处理 OTP）。未配置时 job 会带明确报错快速失败。
+
+**workflow 内置防呆闸：** tag 版本必须等于 `package.json` 版本（`v<version>` 精确对照，不一致直接 fail）；`NPM_TOKEN` 缺失带指引报错；预发布后缀自动分流到独立 dist-tag。
+
+**未来升级（推荐）：** npm [trusted publishing](https://docs.npmjs.com/trusted-publishers/)（OIDC，2025-07 起 GA）可彻底去掉长期令牌——需 npm CLI ≥ 11.5.1 / Node ≥ 22.14，且在 npmjs.com 包设置侧一次性配置。
+
 ## License
 
 MIT
