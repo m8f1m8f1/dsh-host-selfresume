@@ -509,4 +509,16 @@ await runCase('34-window-close-invalid-maxage-journal', async ({ mod, dir, ctx, 
   assert.ok(files[0].startsWith('continue-contract.json.expired-'), '超龄件标 .expired-<日期>')
 })
 
-console.log('selftest done: 34 cases')
+// 审计 INFO-3（R8）哨兵：关窗路非法 maxAgeSec 日志在 defer 闸后——顺延件不触达此日志（与扫描路对称）
+await runCase('35-window-close-deferred-no-maxage-log', async ({ mod, dir, ctx, clock }) => {
+  fs.writeFileSync(path.join(dir, 'continue-contract.json'), JSON.stringify({ sessionId: 'session-x', message: 'm', token: 't1-defer-1', createdAt: new Date(BOOT + 5000).toISOString(), maxAgeSec: -7 }))
+  mod.apply(ctx)
+  clock.set(BOOT + 61 * 60 * 1000)
+  ctx._tick()
+  const j = journalText(dir)
+  assert.ok(j.includes('scan window closed'), '窗口关闭记账')
+  assert.ok(!j.includes('invalid maxAgeSec'), '顺延件不触达非法 maxAgeSec 日志（INFO-3 哨兵）')
+  assert.deepEqual(contractFile(dir), ['continue-contract.json'], '原件保留（顺延下次 boot）')
+})
+
+console.log('selftest done: 35 cases')

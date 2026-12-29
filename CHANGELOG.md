@@ -9,7 +9,8 @@
 - 审计第一轮修复（LOW/INFO，2026-12-29）：package.json description 同步持续扫描口径；ORPHAN 告警改靶指引改为真实可用口径（本 boot 双通道已终止，改靶后于下次宿主重启/插件重载生效；超龄件需先改回原名）；窗口关闭 ORPHAN 路径补 defer 闸（boot 后契约不误报，未来时间戳同覆盖）；maxAgeSec 严格校验两路共用（strictMaxAge）；liveCandidateIds 缩进归位。
 
 ### Added
-- selftest.mjs：34 用例状态机自测（fake ctx + 假时钟 + 隔离状态目录），CI 接入。
+- selftest.mjs：35 用例状态机自测（fake ctx + 假时钟 + 隔离状态目录），CI 接入。
+- 审计第八轮处置（INFO×3，2026-12-29，PASS 轮零行为缺陷）：头注补「未超龄件保留原件、超龄件改名 .expired」限定；ORPHAN 措辞 never live → never consumed within validity window（告警时点活性未知）；关窗路非法 maxAgeSec 日志移至 defer 闸后（与扫描路对称，用例 35 钉死）。
 - 审计第七轮修复（LOW/INFO，2026-12-29）：新增用例 34（关窗路非法 maxAgeSec 落日志哨兵，M17 应红）；CHANGELOG 已知取舍表述修正（.expired 件下次 boot 不再处置，自愈仅限坏 JSON/NaN/未超龄子态）；代码头注精度（窗口覆盖以硬上限为界、createdAt <= 边界）；ORPHAN 告警指引补「候选可能裸形，双向归一均可照抄」。
 - 审计第六轮修复（LOW/INFO，2026-12-29）：README 部署卫生注删行尾游离「|」；关窗路 JSON 合法但 createdAt 不可解析的子态补 journal 留痕（与坏契约留痕对称，用例 33）；README 边界措辞修正（createdAt <= bootTime）；节流注释精度（按计数非按时刻）。
 - 已知取舍（审计 INFO-1(b)，R6；R7 INFO-1 修正表述）：关窗路对 sessionId 类型非法（如数字）且超龄的件会标 .expired 而非 .failed——纯外观（证据保留、无注入风险、.expired 本身即终态）；注意该件下次 boot 不再被处置（已改名 .expired-<日期>，扫描路看不到）——「下次 boot 以 .failed 自愈」仅适用坏 JSON / NaN createdAt 及未超龄子态；关窗路复用完整字段闸的收益低于在已充分测试路径引入新逻辑的风险，故记录不修。
