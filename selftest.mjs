@@ -494,4 +494,19 @@ await runCase('33-window-close-nan-created-journal', async ({ mod, dir, ctx, clo
   assert.deepEqual(contractFile(dir), ['continue-contract.json'], '原件保留（下次 boot .failed 处置）')
 })
 
-console.log('selftest done: 33 cases')
+// 审计 LOW-1（R7）哨兵：关窗路非法 maxAgeSec 落日志（与 tryConsume 对称；M17 变异应红）
+await runCase('34-window-close-invalid-maxage-journal', async ({ mod, dir, ctx, clock }) => {
+  fs.writeFileSync(path.join(dir, 'continue-contract.json'), JSON.stringify({ sessionId: 'session-x', message: 'm', token: 't1-maxage-1', createdAt: new Date(BOOT - 60000).toISOString(), maxAgeSec: -7 }))
+  mod.apply(ctx)
+  clock.set(BOOT + 61 * 60 * 1000)
+  ctx._tick()
+  const j = journalText(dir)
+  assert.ok(j.includes('scan window closed'), '窗口关闭记账')
+  assert.ok(j.includes('invalid maxAgeSec'), '非法 maxAgeSec 落日志（LOW-1 哨兵，M17 应红）')
+  assert.ok(j.includes('at window-close'), '路径标注准确')
+  assert.ok(j.includes('window-close-expired'), '回落 600 后超龄（61min > 10min）走关窗超龄路')
+  const files = contractFile(dir)
+  assert.ok(files[0].startsWith('continue-contract.json.expired-'), '超龄件标 .expired-<日期>')
+})
+
+console.log('selftest done: 34 cases')
