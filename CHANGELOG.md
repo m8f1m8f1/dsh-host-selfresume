@@ -9,7 +9,8 @@
 - 审计第一轮修复（LOW/INFO，2026-12-29）：package.json description 同步持续扫描口径；ORPHAN 告警改靶指引改为真实可用口径（本 boot 双通道已终止，改靶后于下次宿主重启/插件重载生效；超龄件需先改回原名）；窗口关闭 ORPHAN 路径补 defer 闸（boot 后契约不误报，未来时间戳同覆盖）；maxAgeSec 严格校验两路共用（strictMaxAge）；liveCandidateIds 缩进归位。
 
 ### Added
-- selftest.mjs：29 用例状态机自测（fake ctx + 假时钟 + 隔离状态目录），CI 接入。
+- selftest.mjs：32 用例状态机自测（fake ctx + 假时钟 + 隔离状态目录），CI 接入。
+- 审计第五轮修复（LOW/INFO，2026-12-29）：关窗缝隙坏契约不静默（catch 内 existsSync 判别后留一行 journal）；四处 .failed 路改 markContract 返回值门控（与 .done/.expired 对称）；新增用例 30（关窗生死簿）/31（重放闸先于超龄闸）/32（关窗坏契约留痕）；README 补终态序号化说明与 DSH_SELFRESUME_STATE_DIR 部署卫生注。
 - 审计第四轮修复（LOW/INFO，2026-12-29）：关窗路径补生死簿查询（已记账件再现不误报 ORPHAN）；超龄路 journal 改为 markContract 成功后记（与 .done 路返回值门对称，两路一致）；README en/zh 字段要求补 sessionId 首尾空白闸；用例 13 哨兵阈值提至 ≥10 次 get 调用（M1 4 扫描=8 必红）；新增用例 28（候选 id 含换行消毒）/29（markContract 序号化）。
 - 审计第三轮修复（LOW/INFO，2026-12-29）：ORPHAN 候选清单改全形输出（原 short() 64 截断致改靶照抄不中，候选专用 128 上限消毒）；markContract 目标存在时追加序号（同日 .expired/.done 不互吃取证件）；not-live/记账失败日志节流（首次+每 12 次，持续窗口噪声收紧）；重放闸前移至超龄闸之前（超龄+已记账件走 replay-skip 不出假 ORPHAN）；sessionId 首尾空白闸（与 token 对称）；窗口关闭路径非法 maxAgeSec 落日志（与 tryConsume 对称）；用例 13 哨兵改数 get 调用、用例 18 改钉字段闸、新增 23-27（defer 序/候选全形/候选上限与无 id 兜底/关窗超龄分支/空白闸）。
 - 审计第二轮修复（LOW/INFO，2026-12-29）：ORPHAN 改靶指引补 createdAt 刷新充分条件（超龄件 age 只增，不刷新必再超龄）；defer 闸前移至 maxAge 校验之前 + defer 日志每 boot 一次（持续窗口不再放大顺延契约的 journal 噪声）；硬上限路径对称处置超龄件（扫描缺口漏过的不留滞留态）；liveCandidateIds 无 id 兜底改安全标签；README 硬上限措辞收紧。

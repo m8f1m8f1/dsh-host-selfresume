@@ -445,4 +445,41 @@ await runCase('29-mark-contract-collision-numbering', async ({ mod, dir, ctx }) 
   assert.equal(fs.readFileSync(path.join(dir, 'continue-contract.json.done'), 'utf8'), 'first evidence', '第一份内容未被覆盖')
 })
 
-console.log('selftest done: 29 cases')
+// 审计 INFO-1（R5）哨兵：关窗路查生死簿——已记账 token 的契约不误报 ORPHAN（M13 变异应红）
+await runCase('30-window-close-ledger-check', async ({ mod, dir, ctx, clock }) => {
+  const c = writeContract(dir, { maxAgeSec: 99999 })
+  fs.writeFileSync(path.join(dir, 'selfresume-consumed-tokens.log'), c.token + '\n')
+  mod.apply(ctx)
+  clock.set(BOOT + 61 * 60 * 1000)
+  ctx._tick()
+  const j = journalText(dir)
+  assert.ok(j.includes('scan window closed'), '窗口关闭记账')
+  assert.ok(!j.includes('ORPHANED'), '已记账件不误报 ORPHAN（M13 哨兵）')
+  assert.deepEqual(contractFile(dir), ['continue-contract.json'], '原件保留')
+})
+
+// 审计 INFO-2（R5）哨兵：重放闸先于超龄闸——超龄+已记账件走 replay-skip（M14 变异应红）
+await runCase('31-replay-before-expired-order', async ({ mod, dir, ctx }) => {
+  const c = writeContract(dir, { maxAgeSec: 30 })
+  fs.writeFileSync(path.join(dir, 'selfresume-consumed-tokens.log'), c.token + '\n')
+  mod.apply(ctx)
+  ctx._tick()
+  const j = journalText(dir)
+  assert.ok(j.includes('token replay'), '走 replay-skip（重放闸在超龄闸之前）')
+  assert.ok(!j.includes('ORPHANED'), '不出假 ORPHAN')
+  assert.deepEqual(contractFile(dir), ['continue-contract.json'], '原件不动')
+})
+
+// 审计 LOW-1（R5）哨兵：关窗缝隙内新生的坏契约不静默滞留（journal 留一行）
+await runCase('32-window-close-unparseable-journal', async ({ mod, dir, ctx, clock }) => {
+  fs.writeFileSync(path.join(dir, 'continue-contract.json'), '{ this is not json')
+  mod.apply(ctx)
+  clock.set(BOOT + 61 * 60 * 1000)
+  ctx._tick()
+  const j = journalText(dir)
+  assert.ok(j.includes('scan window closed'), '窗口关闭记账')
+  assert.ok(j.includes('unparseable at window-close'), '坏契约留一行不静默（LOW-1 哨兵）')
+  assert.deepEqual(contractFile(dir), ['continue-contract.json'], '原件保留（下次 boot 扫描路处置）')
+})
+
+console.log('selftest done: 32 cases')

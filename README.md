@@ -62,9 +62,11 @@ Field requirements:
 
 | File | Purpose |
 |---|---|
-| `continue-contract.json` | the contract (`.done` after injection, `.failed` when malformed, `.expired-<date>` when aged out unconsumed) |
+| `continue-contract.json` | the contract (`.done` after injection, `.failed` when malformed, `.expired-<date>` when aged out unconsumed; same-day duplicates are numbered `.done-2`, `.failed-2`, … so evidence files never overwrite) |
 | `selfresume-consumed-tokens.log` | consumed-token ledger |
 | `host-relaunch-journal.log` | plugin consumption journal |
+
+> Deployment hygiene: do NOT set `DSH_SELFRESUME_STATE_DIR` in the host environment — it silently overrides the state directory (test-isolation hook, default off). |
 
 ## Install
 

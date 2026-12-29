@@ -62,9 +62,11 @@
 
 | 文件 | 用途 |
 |---|---|
-| `continue-contract.json` | 契约原件（注入后 `.done`；坏契约 `.failed`；超龄未消费 `.expired-<日期>`） |
+| `continue-contract.json` | 契约原件（注入后 `.done`；坏契约 `.failed`；超龄未消费 `.expired-<日期>`；同日重复序号化 `.done-2`、`.failed-2`…取证件不互覆盖） |
 | `selfresume-consumed-tokens.log` | 生死簿（已消费 token） |
 | `host-relaunch-journal.log` | 插件消费链日志 |
+
+> 部署卫生：宿主环境勿设 `DSH_SELFRESUME_STATE_DIR`——它会静默改变状态目录（测试隔离钩子，默认关闭）。 |
 
 ## 安装
 
