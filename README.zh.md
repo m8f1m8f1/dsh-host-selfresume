@@ -28,11 +28,11 @@
 
 1. **契约**：`~/.dsh/state/continue-contract.json`（字段见下）由发起方在杀宿主前写入
 2. **双通道消费**：
-   - timer 通道：每 5s 扫描一次，窗口覆盖契约 maxAge、boot+60min 硬上限（1.0.9 起替代旧「4 次即停」固定预算——旧版在会话恢复慢于 20s 或恢复后重键时产生孤儿契约）
+   - timer 通道：每 5s 扫描一次，窗口覆盖契约 maxAge（以 boot+60min 硬上限为界）——1.0.9 起替代旧「4 次即停」固定预算（旧版在会话恢复慢于 20s 或恢复后重键时产生孤儿契约）
    - 事件通道：监听 `agent/created`（GUI 自动恢复会话时即时命中，通常启动后 1s 内）
 3. **安全闸**：
    - 只消费「本次宿主启动前」写入的契约（`createdAt < bootTime`）——运行时新写的契约顺延给下一次重启
-   - 超龄（`maxAgeSec`，默认 600s）→ journal 出 ORPHAN 告警（含目标/age/活会话候选）+ 契约改名 `.expired-<日期>`；字段非法 → fail-closed，改名 `.failed`，零重试
+   - 超龄（`maxAgeSec`，默认 600s）→ journal 出 ORPHAN 告警（含目标/age/活会话候选）+ 契约改名 `.expired-<日期>`（改靶：改回原名并同步把 createdAt 刷新为当前 UTC，或调大 maxAgeSec——age 只增）；字段非法 → fail-closed，改名 `.failed`，零重试
    - token 重放：生死簿 `selfresume-consumed-tokens.log` 命中即跳过（原件不动）
 4. **write-ahead**：先记生死簿，后注入；注入成功 → 契约改名 `.done`
 5. **全程落盘**：`~/.dsh/state/host-relaunch-journal.log`

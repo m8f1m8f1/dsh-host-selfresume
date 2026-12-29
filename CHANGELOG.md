@@ -9,7 +9,8 @@
 - 审计第一轮修复（LOW/INFO，2026-12-29）：package.json description 同步持续扫描口径；ORPHAN 告警改靶指引改为真实可用口径（本 boot 双通道已终止，改靶后于下次宿主重启/插件重载生效；超龄件需先改回原名）；窗口关闭 ORPHAN 路径补 defer 闸（boot 后契约不误报，未来时间戳同覆盖）；maxAgeSec 严格校验两路共用（strictMaxAge）；liveCandidateIds 缩进归位。
 
 ### Added
-- selftest.mjs：20 用例状态机自测（fake ctx + 假时钟 + 隔离状态目录），CI 接入。
+- selftest.mjs：22 用例状态机自测（fake ctx + 假时钟 + 隔离状态目录），CI 接入。
+- 审计第二轮修复（LOW/INFO，2026-12-29）：ORPHAN 改靶指引补 createdAt 刷新充分条件（超龄件 age 只增，不刷新必再超龄）；defer 闸前移至 maxAge 校验之前 + defer 日志每 boot 一次（持续窗口不再放大顺延契约的 journal 噪声）；硬上限路径对称处置超龄件（扫描缺口漏过的不留滞留态）；liveCandidateIds 无 id 兜底改安全标签；README 硬上限措辞收紧。
 - DSH_SELFRESUME_STATE_DIR 环境变量：测试隔离用（默认行为不变）。
 
 ## 1.0.8 (2026-12-17)

@@ -318,4 +318,29 @@ await runCase('20-hardcap-defer-gate', async ({ mod, dir, ctx, clock }) => {
   assert.deepEqual(contractFile(dir), ['continue-contract.json'], '原件保留')
 })
 
-console.log('selftest done: 20 cases')
+// INFO-1 哨兵：硬上限常量钉死——59min tick 不关窗、61min 关窗（M8 变异 60→10min 应红）
+await runCase('21-hard-cap-59min-still-open', async ({ mod, dir, ctx, clock }) => {
+  writeContract(dir, { maxAgeSec: 99999 })
+  mod.apply(ctx)
+  clock.set(BOOT + 59 * 60 * 1000)
+  ctx._tick()
+  assert.ok(!journalText(dir).includes('scan window closed'), '59min 不关窗（硬上限 60min）')
+  clock.set(BOOT + 61 * 60 * 1000)
+  ctx._tick()
+  assert.ok(journalText(dir).includes('scan window closed'), '61min 关窗')
+})
+
+// INFO-2 哨兵：tryConsume 入口 finished 守卫钉死——窗口关闭后目标才上线，事件通道不得再注入（M9 变异应红）
+await runCase('22-post-window-close-events-inert', async ({ mod, dir, ctx, clock }) => {
+  writeContract(dir, { maxAgeSec: 99999 })
+  mod.apply(ctx)
+  clock.set(BOOT + 61 * 60 * 1000)
+  ctx._tick()
+  assert.ok(journalText(dir).includes('scan window closed'))
+  const agent = makeAgent('session-abc123')
+  ctx._agents['session-abc123'] = agent
+  ctx._emit('agent/created', { agent })
+  assert.equal(agent._calls.length, 0, 'finished 守卫：窗口关闭后不注入（本 boot 双通道已终止口径）')
+})
+
+console.log('selftest done: 22 cases')

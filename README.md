@@ -28,11 +28,11 @@ The plugin has **zero dependencies**: it only uses host core services (`agents`,
 
 1. **Contract**: `~/.dsh/state/continue-contract.json` (fields below), written before the host is killed
 2. **Dual channels**:
-   - timer channel: scans every 5s; the window covers the contract maxAge with a boot+60min hard cap (1.0.9 replaced the old fixed 4-scan budget, which orphaned contracts when session restore lagged or the session was re-keyed on resume)
+   - timer channel: scans every 5s; the window covers the contract maxAge (bounded by the boot+60min hard cap) — 1.0.9 replaced the old fixed 4-scan budget, which orphaned contracts when session restore lagged or the session was re-keyed on resume
    - event channel: listens for `agent/created` (hits instantly when the GUI auto-resumes a session, usually within 1s of boot)
 3. **Safety gates**:
    - only consumes contracts written *before this host boot* (`createdAt < bootTime`) — a contract written at runtime is deferred to the next restart
-   - expired (`maxAgeSec`, default 600s) → `ORPHANED` journal warning (target, age, live-session candidates) + contract renamed `.expired-<date>`; malformed → fail-closed, renamed `.failed`, zero retries
+   - expired (`maxAgeSec`, default 600s) → `ORPHANED` journal warning (target, age, live-session candidates) + contract renamed `.expired-<date>` (retargeting: rename back to the original name AND refresh `createdAt` to current UTC, or raise `maxAgeSec` — age only grows); malformed → fail-closed, renamed `.failed`, zero retries
    - token replay: a hit in the ledger `selfresume-consumed-tokens.log` skips injection (original untouched)
 4. **Write-ahead**: ledger first, then injection; success → contract renamed `.done`
 5. **Full trail**: `~/.dsh/state/host-relaunch-journal.log`
