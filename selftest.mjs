@@ -217,8 +217,9 @@ await runCase('13-drift-sentinel-window-beyond-4-scans', async ({ mod, dir, ctx,
   writeContract(dir)
   mod.apply(ctx)
   for (let i = 0; i < 6; i++) { clock.set(BOOT + (i + 1) * 5000); ctx._tick() }
-  // 审计 INFO-2 后 not-live 日志已节流——哨兵不靠 journal 行数，直接数 resolveAgent 的 get 调用（每扫描 ≥1 次）
-  assert.ok(ctx._getCalls.length >= 6, '窗口须覆盖 >4 次扫描（旧 4 次即停为缺陷），get 调用 ' + ctx._getCalls.length)
+  // 审计 INFO-2 后 not-live 日志已节流——哨兵不靠 journal 行数，直接数 resolveAgent 的 get 调用。
+  // 审计 INFO-1（R4）：resolveAgent 每扫描 2 次 get（原样+变体），6 扫描=12；阈值 10 使 M1（4 扫描=8）必红
+  assert.ok(ctx._getCalls.length >= 10, '窗口须覆盖 >4 次扫描（旧 4 次即停为缺陷），get 调用 ' + ctx._getCalls.length)
   assert.deepEqual(contractFile(dir), ['continue-contract.json'], '未终态契约保留')
 })
 
@@ -414,4 +415,34 @@ await runCase('27-sessionid-whitespace-gate', async ({ mod, dir, ctx }) => {
   assert.ok(journalText(dir).includes('missing/invalid fields'))
 })
 
-console.log('selftest done: 27 cases')
+// 审计 LOW-1（R4）哨兵：候选清单 agent.id 含换行不得伪造 journal 行（sanitizeCandidateId 剥换行）
+await runCase('28-candidate-newline-sanitized', async ({ mod, dir, ctx, clock }) => {
+  writeContract(dir, { maxAgeSec: 60 })
+  ctx._agents['evil-agent'] = { id: 'session-evil\nFAKE candidate line', followup: () => {} }
+  mod.apply(ctx)
+  clock.set(BOOT + 61 * 1000)
+  ctx._tick()
+  const j = journalText(dir)
+  assert.ok(j.includes('ORPHANED'), 'ORPHAN 告警')
+  const lines = j.split('\n')
+  const fakeLines = lines.filter((l) => l.includes('FAKE candidate line') && !l.includes('[selfresume]'))
+  assert.equal(fakeLines.length, 0, '候选 id 换行被 sanitizeCandidateId 剥除，无伪造行')
+  assert.ok(j.includes('session-evil FAKE candidate line'), '换行替换为空格，值仍可辨识')
+})
+
+// 审计 LOW-2（R4）哨兵：markContract 序号化——同日第二份 .done 不覆盖第一份取证件（M13 变异应红）
+await runCase('29-mark-contract-collision-numbering', async ({ mod, dir, ctx }) => {
+  const agent = makeAgent('session-abc123')
+  ctx._agents['session-abc123'] = agent
+  fs.writeFileSync(path.join(dir, 'continue-contract.json.done'), 'first evidence')
+  writeContract(dir)
+  mod.apply(ctx)
+  ctx._tick()
+  assert.equal(agent._calls.length, 1, '注入成功')
+  const files = contractFile(dir).sort()
+  assert.ok(files.includes('continue-contract.json.done'), '第一份取证件保留')
+  assert.ok(files.includes('continue-contract.json.done-2'), '第二份序号化 -2（M13 哨兵）')
+  assert.equal(fs.readFileSync(path.join(dir, 'continue-contract.json.done'), 'utf8'), 'first evidence', '第一份内容未被覆盖')
+})
+
+console.log('selftest done: 29 cases')

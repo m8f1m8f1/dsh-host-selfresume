@@ -53,7 +53,7 @@
 
 字段要求：
 
-- **必填**：`sessionId`、`message`、`token`、`createdAt`——缺失、类型错误或空白值，契约 fail-closed（改名 `.failed`）。标识符字段（`sessionId`、`token`）不得含换行，`token` 不得有首尾空白。
+- **必填**：`sessionId`、`message`、`token`、`createdAt`——缺失、类型错误或空白值，契约 fail-closed（改名 `.failed`）。标识符字段（`sessionId`、`token`）不得含换行，均不得有首尾空白。
 - **sessionId 形态**：宿主 agent 注册表键为全形 `session-<uuid>`；裸 UUID 亦受理——1.0.9 起按 原样 → 加 `session-` 前缀（裸 id 时）→ 去前缀（带前缀时）顺序解析，后两者互斥、恒只试一个变体（此前裸 id 契约会静默永不匹配，2026-12-29 实弹事故教训）。
 - **可选**：`maxAgeSec`（默认 600）。非有限值（如 `Infinity`）、非正数、非数字类型（字符串/布尔/对象）一律回落默认 600 秒并在 journal 记录，绝不原样接受。
 - **可选**：`reason`——仅供人读，插件不读取。

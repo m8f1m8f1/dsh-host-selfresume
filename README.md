@@ -53,7 +53,7 @@ The plugin has **zero dependencies**: it only uses host core services (`agents`,
 
 Field requirements:
 
-- **Required**: `sessionId`, `message`, `token`, `createdAt` — missing, wrong-typed, or empty/whitespace-only values make the contract fail-closed (renamed `.failed`). Identifier fields (`sessionId`, `token`) must not contain newlines, and `token` must not have leading/trailing whitespace.
+- **Required**: `sessionId`, `message`, `token`, `createdAt` — missing, wrong-typed, or empty/whitespace-only values make the contract fail-closed (renamed `.failed`). Identifier fields (`sessionId`, `token`) must not contain newlines, and neither may have leading/trailing whitespace.
 - **sessionId form**: the host agent registry key is the full form `session-<uuid>`; a bare UUID is also accepted — since 1.0.9 resolution tries exact → `session-` prefixed (bare id) → stripped (prefixed id) forms in order; the last two are mutually exclusive, so exactly one variant is ever tried (a bare-id contract silently never matched before that, see the 2026-12-29 live-incident lesson).
 - **Optional**: `maxAgeSec` (default 600). Non-finite (e.g. `Infinity`), non-positive, or non-numeric (string/boolean/object) values fall back to the default 600s with a journal note — they are never accepted as-is.
 - **Optional**: `reason` — informational only; the plugin does not read it.
