@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.10 (2026-12-30)
+
+### Changed
+- CI/release: bump actions/checkout v4 to v7 and actions/setup-node v4 to v7 in ci.yml and release.yml. GitHub-maintained actions; v5+ run on Node 24 (runner >= v2.327.1, satisfied by GitHub-hosted runners); no impact on this zero-dependency package install/publish flow.
+- No changes to package code: lib/ untouched. This release also serves as the first end-to-end validation of the CI publish path (tag -> version gate -> smoke-check -> npm publish --provenance -> dist-tag latest); 1.0.9 was published manually from a local machine.
+
 ## 1.0.9 (2026-12-29)
 
 ### Fixed
